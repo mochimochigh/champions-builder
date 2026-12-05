@@ -33,61 +33,42 @@
       background: #64748b;
     }
 
-    /* ポインタードラッグ中の元要素 */
-    .drag-source-active {
-      opacity: 0.4;
-      transform: scale(0.96);
-    }
-
-    /* ドロップ先のハイライト */
-    .drop-highlight-pokemon {
-      border-color: #38bdf8 !important;
-      background-color: rgba(56, 189, 248, 0.18) !important;
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45) !important;
-    }
-
-    .drop-highlight-item {
-      border-color: #fbbf24 !important;
-      background-color: rgba(251, 191, 36, 0.18) !important;
-      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.45) !important;
-    }
-
-    /* 指・カーソルに追従するゴースト要素 */
-    #drag-ghost {
-      position: fixed;
-      pointer-events: none;
-      z-index: 9999;
-      transform: translate(-50%, -50%) scale(1.06);
-      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45);
-      transition: transform 0.05s linear;
-    }
-
     /* スプライト画像 */
     .poke-sprite {
       filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
       transition: transform 0.15s ease;
-      -webkit-user-drag: none;
     }
     .group:hover .poke-sprite {
       transform: translateY(-2px) scale(1.06);
     }
 
-    /* ドラッグ対象カードでのスマホ誤スクロール防止（長押し/ドラッグハンドル） */
-    .draggable-card {
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
+    /* タップ応答性を高める */
+    button, .tap-card {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* PC版ドラッグ中のハイライト */
+    .slot-drop-hover {
+      border-color: #38bdf8 !important;
+      background-color: rgba(56, 189, 248, 0.22) !important;
+      transform: scale(1.02);
+    }
+    .slot-drop-hover-item {
+      border-color: #fbbf24 !important;
+      background-color: rgba(251, 191, 36, 0.22) !important;
+      transform: scale(1.02);
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
   <!-- ヘッダーバー -->
-  <header class="bg-[#1b242a] border-b border-slate-700/80 px-3 sm:px-5 py-3 shadow-md sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+  <header id="app-header" class="bg-[#1b242a] border-b border-slate-700/80 px-3 sm:px-5 py-2.5 sm:py-3 shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
         <!-- モンスターボール風SVGアイコン -->
-        <svg class="w-7 h-7 shrink-0" viewBox="0 0 24 24" fill="none">
+        <svg class="w-6 h-6 sm:w-7 sm:h-7 shrink-0" viewBox="0 0 24 24" fill="none">
           <circle cx="12" cy="12" r="10" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5"/>
           <path d="M12 2a10 10 0 0 1 10 10H2A10 10 0 0 1 12 2z" fill="#e11d48"/>
           <path d="M2 12h20" stroke="#f8fafc" stroke-width="2"/>
@@ -95,35 +76,54 @@
         </svg>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">チャンピオンズ パーティー構築</h1>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">373体 / 178種収録</span>
+            <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-white">チャンピオンズ パーティー構築</h1>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hidden sm:inline">373体 / 178種収録</span>
           </div>
-          <p class="text-[11px] text-slate-400 hidden sm:block">PCマウス・スマホ指ドラッグ両対応 ／ チャンピオンズ全図鑑・特性・持ち物内蔵</p>
+          <p class="text-[11px] text-slate-400 hidden sm:block">タップで直感構築・爆速動作 ／ チャンピオンズ全図鑑・特性・持ち物内蔵</p>
         </div>
       </div>
 
       <!-- ツールバーボタン群 -->
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <button id="btn-open-import" class="px-2.5 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold rounded-lg transition flex items-center gap-1.5 shadow-sm">
+        <button id="btn-open-import" class="px-2 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold rounded-lg transition flex items-center gap-1 shadow-sm">
           <span>📥</span>
-          <span>データ読込 <span class="hidden md:inline">(CSV / シート貼付)</span></span>
+          <span>読込<span class="hidden md:inline"> (CSV/貼付)</span></span>
         </button>
-        <button id="btn-load-preset" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold rounded-lg border border-indigo-400/50 transition flex items-center gap-1 shadow-sm">
+        <button id="btn-load-preset" class="px-2 sm:px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold rounded-lg border border-indigo-400/50 transition flex items-center gap-1 shadow-sm">
           <span>📂</span><span>保存一覧</span>
           <span id="preset-count-badge" class="bg-black/30 text-indigo-100 text-[10px] px-1.5 py-0.2 rounded-full">0</span>
         </button>
-        <button id="btn-copy-party" class="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1">
+        <button id="btn-copy-party" class="px-2 sm:px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1">
           <span>📋</span><span>出力</span>
         </button>
-        <button id="btn-share-link" class="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-bold rounded-lg transition flex items-center gap-1 shadow-sm" title="現在のパーティー構成をURL化して共有">
-          <span>🔗</span><span>共有URL</span>
+        <button id="btn-share-link" class="px-2 sm:px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-bold rounded-lg transition flex items-center gap-1 shadow-sm" title="現在のパーティー構成をURL化して共有">
+          <span>🔗</span><span>共有</span>
         </button>
-        <button id="btn-clear-party" class="px-2.5 py-1.5 bg-rose-600/85 hover:bg-rose-600 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1">
+        <button id="btn-clear-party" class="px-2 sm:px-2.5 py-1.5 bg-rose-600/85 hover:bg-rose-600 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1">
           <span>🗑️</span><span class="hidden sm:inline">リセット</span>
         </button>
       </div>
     </div>
   </header>
+
+  <!-- スマホ・タブレット縦画面専用：画面上部追尾ミニパーティーバー（スクロールしても6枠が常に目の前に！） -->
+  <div id="mobile-sticky-dock" class="lg:hidden sticky top-[52px] sm:top-[62px] z-20 bg-[#192228]/95 backdrop-blur-md border-b border-sky-500/40 px-2.5 py-2 shadow-lg">
+    <div class="max-w-7xl mx-auto">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 border border-sky-500/40 shrink-0">手持ちドック</span>
+          <span id="mobile-dock-hint" class="text-[10px] text-slate-300 truncate">枠タップで配置先指定・並び替え</span>
+        </div>
+        <button type="button" id="btn-scroll-top-party" class="text-[10px] font-bold text-sky-300 hover:text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-600 shrink-0">
+          ▲ 詳細枠へ
+        </button>
+      </div>
+      <!-- 横1列6枠のコンパクトバー -->
+      <div id="mobile-party-dock-grid" class="grid grid-cols-6 gap-1.5">
+        <!-- JSで6スロットを描画 -->
+      </div>
+    </div>
+  </div>
 
   <!-- トースト通知エリア -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -132,7 +132,7 @@
   <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 flex flex-col lg:flex-row gap-4 sm:gap-5">
 
     <!-- 左側パネル：手持ちパーティー（2列 × 3行 = 6枠） -->
-    <section class="w-full lg:w-[390px] xl:w-[430px] shrink-0 flex flex-col">
+    <section id="main-party-section" class="w-full lg:w-[390px] xl:w-[430px] shrink-0 flex flex-col">
       <!-- パーティー名入力＆保存コントロール -->
       <div class="bg-[#222d35] p-2.5 rounded-xl border border-slate-600/80 shadow mb-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -228,7 +228,7 @@
         </div>
 
         <p class="text-[11px] text-slate-400 mb-2.5">
-          💡 カードをドラッグして左の6枠へ配置（タップ/クリックでも空き枠へ自動追加できます）
+          💡 <span class="hidden lg:inline">ドラッグ＆ドロップまたはクリックで手持ちへ配置・入れ替えができます</span><span class="lg:hidden">カードをタップで手持ちへ即追加（<span class="text-sky-300 font-bold">先に枠をタップ選択</span>しておくとその枠へ直接配置・上書き！）</span>
         </p>
 
         <!-- タイプクイックフィルター -->
@@ -269,7 +269,7 @@
         </div>
 
         <p class="text-[11px] text-slate-400 mb-2">
-          💡 持ち物をドラッグして左側のポケモン枠へ直接ドロップ（タップで空き持ち物枠に自動装備）
+          💡 <span class="hidden lg:inline">ドラッグ＆ドロップで直接装備、またはクリックで空いているポケモンに自動装備</span><span class="lg:hidden">持ち物をタップで空いているポケモンに自動装備（<span class="text-amber-300 font-bold">枠をタップ選択</span>しておくとそのポケモンへ直接装備！）</span>
         </p>
 
         <!-- 候補持ち物グリッド -->
@@ -297,7 +297,7 @@
   <script>
     /**
      * =========================================================================
-     * 1. タイプ定義・タイプ相性表・マスターデータ（全372体 / 全178種）
+     * 1. タイプ定義・タイプ相性表・マスターデータ（全373体 / 全178種）
      * =========================================================================
      */
     const TYPE_INFO = {
@@ -933,17 +933,243 @@
      */
     const STORAGE_KEY_CURRENT = 'champions_party_current_v7';
     const STORAGE_KEY_PRESETS = 'champions_party_presets_v3';
+    const STORAGE_KEY_FAVORITE_ITEMS = 'champions_favorite_items_v1';
+
+    // ポケモン名 → 専用アイテム / 対応メガストーン マッピング
+    const POKEMON_SPECIFIC_ITEMS = {
+      'ピカチュウ': ['でんきだま'],
+      'カモネギ': ['ながねぎ'],
+      'ネギガナイト': ['ながねぎ'],
+      'フシギバナ': ['フシギバナイト'],
+      'メガフシギバナ': ['フシギバナイト'],
+      'リザードン': ['リザードナイトX', 'リザードナイトY'],
+      'メガリザードンX': ['リザードナイトX'],
+      'メガリザードンY': ['リザードナイトY'],
+      'カメックス': ['カメックスナイト'],
+      'メガカメックス': ['カメックスナイト'],
+      'スピアー': ['スピアナイト'],
+      'メガスピアー': ['スピアナイト'],
+      'ピジョット': ['ピジョットナイト'],
+      'メガピジョット': ['ピジョットナイト'],
+      'ライチュウ': ['ライチュウナイトX', 'ライチュウナイトY'],
+      'メガライチュウX': ['ライチュウナイトX'],
+      'メガライチュウY': ['ライチュウナイトY'],
+      'ピクシー': ['ピクシナイト'],
+      'メガピクシー': ['ピクシナイト'],
+      'フーディン': ['フーディナイト'],
+      'メガフーディン': ['フーディナイト'],
+      'ウツボット': ['ウツボットナイト'],
+      'メガウツボット': ['ウツボットナイト'],
+      'ヤドラン': ['ヤドランナイト'],
+      'メガヤドラン': ['ヤドランナイト'],
+      'ゲンガー': ['ゲンガナイト'],
+      'メガゲンガー': ['ゲンガナイト'],
+      'ガルーラ': ['ガルーラナイト'],
+      'メガガルーラ': ['ガルーラナイト'],
+      'スターミー': ['スターミナイト'],
+      'メガスターミー': ['スターミナイト'],
+      'カイロス': ['カイロスナイト'],
+      'メガカイロス': ['カイロスナイト'],
+      'ギャラドス': ['ギャラドスナイト'],
+      'メガギャラドス': ['ギャラドスナイト'],
+      'プテラ': ['プテラナイト'],
+      'メガプテラ': ['プテラナイト'],
+      'カイリュー': ['カイリュナイト'],
+      'メガカイリュー': ['カイリュナイト'],
+      'メガニウム': ['メガニウムナイト'],
+      'メガメガニウム': ['メガニウムナイト'],
+      'オーダイル': ['オーダイルナイト'],
+      'メガオーダイル': ['オーダイルナイト'],
+      'デンリュウ': ['デンリュウナイト'],
+      'メガデンリュウ': ['デンリュウナイト'],
+      'ハガネール': ['ハガネールナイト'],
+      'メガハガネール': ['ハガネールナイト'],
+      'ハッサム': ['ハッサムナイト'],
+      'メガハッサム': ['ハッサムナイト'],
+      'ヘラクロス': ['ヘラクロスナイト'],
+      'メガヘラクロス': ['ヘラクロスナイト'],
+      'エアームド': ['エアームドナイト'],
+      'メガエアームド': ['エアームドナイト'],
+      'ヘルガー': ['ヘルガナイト'],
+      'メガヘルガー': ['ヘルガナイト'],
+      'バンギラス': ['バンギラスナイト'],
+      'メガバンギラス': ['バンギラスナイト'],
+      'ジュカイン': ['ジュカインナイト'],
+      'メガジュカイン': ['ジュカインナイト'],
+      'バシャーモ': ['バシャーモナイト'],
+      'メガバシャーモ': ['バシャーモナイト'],
+      'ラグラージ': ['ラグラージナイト'],
+      'メガラグラージ': ['ラグラージナイト'],
+      'サーナイト': ['サーナイトナイト'],
+      'メガサーナイト': ['サーナイトナイト'],
+      'ヤミラミ': ['ヤミラミナイト'],
+      'メガヤミラミ': ['ヤミラミナイト'],
+      'クチート': ['クチートナイト'],
+      'メガクチート': ['クチートナイト'],
+      'ボスゴドラ': ['ボスゴドラナイト'],
+      'メガボスゴドラ': ['ボスゴドラナイト'],
+      'チャーレム': ['チャーレムナイト'],
+      'メガチャーレム': ['チャーレムナイト'],
+      'ライボルト': ['ライボルトナイト'],
+      'メガライボルト': ['ライボルトナイト'],
+      'サメハダー': ['サメハダナイト'],
+      'メガサメハダー': ['サメハダナイト'],
+      'バクーダ': ['バクーダナイト'],
+      'メガバクーダ': ['バクーダナイト'],
+      'チルタリス': ['チルタリスナイト'],
+      'メガチルタリス': ['チルタリスナイト'],
+      'ジュペッタ': ['ジュペッタナイト'],
+      'メガジュペッタ': ['ジュペッタナイト'],
+      'チリーン': ['チリーンナイト'],
+      'メガチリーン': ['チリーンナイト'],
+      'アブソル': ['アブソルナイト', 'アブソルナイトZ'],
+      'メガアブソル': ['アブソルナイト'],
+      'メガアブソルZ': ['アブソルナイトZ'],
+      'オニゴーリ': ['オニゴーリナイト'],
+      'メガオニゴーリ': ['オニゴーリナイト'],
+      'ボーマンダ': ['ボーマンダナイト'],
+      'メガボーマンダ': ['ボーマンダナイト'],
+      'メタグロス': ['メタグロスナイト'],
+      'メガメタグロス': ['メタグロスナイト'],
+      'ラティアス': ['ラティアスナイト'],
+      'メガラティアス': ['ラティアスナイト'],
+      'ラティオス': ['ラティオスナイト'],
+      'メガラティオス': ['ラティオスナイト'],
+      'ムクホーク': ['ムクホークナイト'],
+      'メガムクホーク': ['ムクホークナイト'],
+      'ミミロップ': ['ミミロップナイト'],
+      'メガミミロップ': ['ミミロップナイト'],
+      'ガブリアス': ['ガブリアスナイト', 'ガブリアスナイトZ'],
+      'メガガブリアス': ['ガブリアスナイト'],
+      'メガガブリアスZ': ['ガブリアスナイトZ'],
+      'ルカリオ': ['ルカリオナイト', 'ルカリオナイトZ'],
+      'メガルカリオ': ['ルカリオナイト'],
+      'メガルカリオZ': ['ルカリオナイトZ'],
+      'ユキノオー': ['ユキノオナイト'],
+      'メガユキノオー': ['ユキノオナイト'],
+      'エルレイド': ['エルレイドナイト'],
+      'メガエルレイド': ['エルレイドナイト'],
+      'ユキメノコ': ['ユキメノコナイト'],
+      'メガユキメノコ': ['ユキメノコナイト'],
+      'ヒードラン': ['ヒードラナイト'],
+      'メガヒードラン': ['ヒードラナイト'],
+      'エンブオー': ['エンブオナイト'],
+      'メガエンブオー': ['エンブオナイト'],
+      'ドリュウズ': ['ドリュウズナイト'],
+      'メガドリュウズ': ['ドリュウズナイト'],
+      'タブンネ': ['タブンネナイト'],
+      'メガタブンネ': ['タブンネナイト'],
+      'ペンドラー': ['ペンドラナイト'],
+      'メガペンドラー': ['ペンドラナイト'],
+      'ズルズキン': ['ズルズキナイト'],
+      'メガズルズキン': ['ズルズキナイト'],
+      'シビルドン': ['シビルドナイト'],
+      'メガシビルドン': ['シビルドナイト'],
+      'シャンデラ': ['シャンデラナイト'],
+      'メガシャンデラ': ['シャンデラナイト'],
+      'ゴルーグ': ['ゴルーグナイト'],
+      'メガゴルーグ': ['ゴルーグナイト'],
+      'ブリガロン': ['ブリガロナイト'],
+      'メガブリガロン': ['ブリガロナイト'],
+      'マフォクシー': ['マフォクシナイト'],
+      'メガマフォクシー': ['マフォクシナイト'],
+      'ゲッコウガ': ['ゲッコウガナイト'],
+      'メガゲッコウガ': ['ゲッコウガナイト'],
+      'カエンジシ': ['カエンジシナイト'],
+      'メガカエンジシ': ['カエンジシナイト'],
+      'フラエッテ(えいえん)': ['フラエッテナイト'],
+      'メガフラエッテ': ['フラエッテナイト'],
+      'ニャオニクス♂': ['ニャオニクスナイト'],
+      'ニャオニクス♀': ['ニャオニクスナイト'],
+      'メガニャオニクス♂': ['ニャオニクスナイト'],
+      'メガニャオニクス♀': ['ニャオニクスナイト'],
+      'カラマネロ': ['カラマネナイト'],
+      'メガカラマネロ': ['カラマネナイト'],
+      'ガメノデス': ['ガメノデスナイト'],
+      'メガガメノデス': ['ガメノデスナイト'],
+      'ドラミドロ': ['ドラミドナイト'],
+      'メガドラミドロ': ['ドラミドナイト'],
+      'ルチャブル': ['ルチャブルナイト'],
+      'メガルチャブル': ['ルチャブルナイト'],
+      'ケケンカニ': ['ケケンカニナイト'],
+      'メガケケンカニ': ['ケケンカニナイト'],
+      'グソクムシャ': ['グソクムシャナイト'],
+      'メガグソクムシャ': ['グソクムシャナイト'],
+      'ジジーロン': ['ジジーロナイト'],
+      'メガジジーロン': ['ジジーロナイト'],
+      'タイレーツ': ['タイレーツナイト'],
+      'メガタイレーツ': ['タイレーツナイト'],
+      'スコヴィラン': ['スコヴィラナイト'],
+      'メガスコヴィラン': ['スコヴィラナイト'],
+      'キラフロル': ['キラフロルナイト'],
+      'メガキラフロル': ['キラフロルナイト'],
+      'シャリタツ': ['シャリタツナイト'],
+      'メガシャリタツ': ['シャリタツナイト'],
+      'セグレイブ': ['セグレイブナイト'],
+      'メガセグレイブ': ['セグレイブナイト']
+    };
+
+    // 特性 → 相性◎アイテム マッピング
+    const ABILITY_SYNERGY_ITEMS = {
+      'こんじょう': ['かえんだま', 'どくどくだま'],
+      'どくぼうそう': ['どくどくだま'],
+      'ポイズンヒール': ['どくどくだま'],
+      'はやあし': ['かえんだま', 'どくどくだま'],
+      'ふしぎなうろこ': ['かえんだま'],
+      'マルチスケイル': ['じゃくてんほけん', 'たべのこし', 'オボンのみ'],
+      'がんじょう': ['じゃくてんほけん', 'イバンのみ', 'きあいのタスキ', 'レッドカード'],
+      'ひでり': ['あついいわ'],
+      'あめふらし': ['しめったいわ'],
+      'すなおこし': ['さらさらいわ'],
+      'ゆきふらし': ['つめたいいわ'],
+      'エレキメイカー': ['グランドコート', 'エレキシード'],
+      'グラスメイカー': ['グラスシード', 'グランドコート'],
+      'サイコメイカー': ['サイコシード', 'グランドコート'],
+      'ミストメイカー': ['ミストシード', 'グランドコート'],
+      'かるわざ': ['オボンのみ', 'エレキシード', 'グラスシード', 'サイコシード', 'ミストシード', 'しろいハーブ', 'ふうせん'],
+      'いたずらごころ': ['ひかりのねんど', 'メンタルハーブ', 'だっしゅつボタン', 'オボンのみ', 'たべのこし'],
+      'てんねん': ['たべのこし', 'ゴツゴツメット', 'オボンのみ'],
+      'さいせいりょく': ['とつげきチョッキ', 'ゴツゴツメット', 'たべのこし', 'だっしゅつボタン'],
+      'いかく': ['オボンのみ', 'ゴツゴツメット', 'とつげきチョッキ', 'だっしゅつパック'],
+      'あまのじゃく': ['しろいハーブ', 'こだわりスカーフ', 'たべのこし']
+    };
+
+    // 対戦でよく使われる定番アイテム（上位順）
+    const POPULAR_COMPETITIVE_ITEMS = [
+      'きあいのタスキ',
+      'こだわりスカーフ',
+      'こだわりハチマキ',
+      'こだわりメガネ',
+      'いのちのたま',
+      'とつげきチョッキ',
+      'たべのこし',
+      'オボンのみ',
+      'ゴツゴツメット',
+      'ふうせん',
+      'ラムのみ',
+      'じゃくてんほけん',
+      'ひかりのねんど',
+      'しろいハーブ',
+      'メンタルハーブ',
+      'レッドカード',
+      'だっしゅつボタン',
+      'たつじんのおび',
+      'ピントレンズ',
+      'こうかくレンズ'
+    ];
 
     const state = {
       partyName: '',
       activePresetId: null,
+      selectedSlotIndex: null,
       party: [null, null, null, null, null, null],
       candidatePokemon: [...INITIAL_POKEMON],
       candidateItems: [...INITIAL_ITEMS],
+      favoriteItems: [],
       filterPokeText: '',
       filterPokeType: 'all',
       filterItemText: '',
-      filterItemCategory: 'all',
+      filterItemCategory: 'recommended',
       presets: []
     };
 
@@ -1028,9 +1254,127 @@
       }
     }
 
+    function saveFavoriteItemsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_FAVORITE_ITEMS, JSON.stringify(state.favoriteItems));
+      } catch (e) {
+        console.warn('お気に入り持ち物保存エラー:', e);
+      }
+    }
+
+    function toggleFavoriteItem(itemName) {
+      if (!itemName) return;
+      const idx = state.favoriteItems.indexOf(itemName);
+      if (idx >= 0) {
+        state.favoriteItems.splice(idx, 1);
+        showToast(`「${itemName}」をお気に入り解除しました`, 'info');
+      } else {
+        state.favoriteItems.unshift(itemName);
+        showToast(`★「${itemName}」をお気に入りにピン留めしました`, 'success');
+      }
+      saveFavoriteItemsToStorage();
+      renderItemCategoryBar();
+      renderCandidateItemGrid();
+    }
+
+    /**
+     * 現在の手持ちポケモンに応じたおすすめ持ち物スコア＆理由バッジを計算
+     */
+    function getPartyItemRecommendations() {
+      const recMap = new Map(); // itemName -> { score, tag, reason }
+      const activeSlots = state.party.filter(Boolean);
+
+      activeSlots.forEach(slot => {
+        const pName = slot.pokemon?.name || '';
+        const ability = slot.ability || slot.pokemon?.abilities?.[0] || '';
+        const types = slot.pokemon?.types || [];
+
+        // 1. 専用アイテム / メガストーン（最優先）
+        const specificList = POKEMON_SPECIFIC_ITEMS[pName] || [];
+        specificList.forEach(itemName => {
+          const isMegaStone = itemName.includes('ナイト');
+          const prev = recMap.get(itemName);
+          const score = isMegaStone ? 1000 : 950;
+          if (!prev || prev.score < score) {
+            recMap.set(itemName, {
+              score,
+              tag: isMegaStone ? 'メガ用' : '専用',
+              reason: `${pName}用`
+            });
+          }
+        });
+
+        // 2. 特性とのシナジーアイテム
+        const abItems = ABILITY_SYNERGY_ITEMS[ability] || [];
+        abItems.forEach((itemName, idx) => {
+          const prev = recMap.get(itemName);
+          const score = 700 - idx * 10;
+          if (!prev || prev.score < score) {
+            recMap.set(itemName, {
+              score,
+              tag: '特性◎',
+              reason: `${pName}(${ability})`
+            });
+          }
+        });
+
+        // 3. 4倍弱点タイプに対応する半減きのみ提案
+        const fourTimesBerryMap = {
+          fire: 'オッカのみ',
+          water: 'イトケのみ',
+          electric: 'ソクノのみ',
+          grass: 'リンドのみ',
+          ice: 'ヤチェのみ',
+          fighting: 'ヨプのみ',
+          poison: 'ビアーのみ',
+          ground: 'シュカのみ',
+          flying: 'バコウのみ',
+          psychic: 'ウタンのみ',
+          bug: 'タンガのみ',
+          rock: 'ヨロギのみ',
+          ghost: 'カシブのみ',
+          dragon: 'ハバンのみ',
+          dark: 'ナモのみ',
+          steel: 'リリバのみ',
+          fairy: 'ロゼルのみ'
+        };
+        Object.entries(fourTimesBerryMap).forEach(([atkType, berryName]) => {
+          if (atkType === 'ground' && ability === 'ふゆう') return;
+          let mult = 1;
+          types.forEach(defType => {
+            const eff = TYPE_CHART[atkType]?.[defType];
+            if (eff !== undefined) mult *= eff;
+          });
+          if (mult >= 4) {
+            const prev = recMap.get(berryName);
+            const score = 620;
+            if (!prev || prev.score < score) {
+              recMap.set(berryName, {
+                score,
+                tag: '4倍半減',
+                reason: `${pName}の4倍弱点対策`
+              });
+            }
+          }
+        });
+      });
+
+      // 4. 対戦定番アイテム
+      POPULAR_COMPETITIVE_ITEMS.forEach((itemName, idx) => {
+        if (!recMap.has(itemName)) {
+          recMap.set(itemName, {
+            score: 300 - idx,
+            tag: '定番',
+            reason: '対戦採用率上位の定番アイテム'
+          });
+        }
+      });
+
+      return recMap;
+    }
+
     function loadCurrentState() {
       try {
-        // 旧バージョンの保存データがあれば、組んでいたパーティー枠とパーティー名だけ引き継ぐ
         const legacyRaw =
           localStorage.getItem('champions_party_current_v6') ||
           localStorage.getItem('champions_party_current_v5') ||
@@ -1066,6 +1410,12 @@
           const parsedPresets = JSON.parse(rawPresets);
           if (Array.isArray(parsedPresets)) state.presets = parsedPresets;
         }
+
+        const rawFavs = localStorage.getItem(STORAGE_KEY_FAVORITE_ITEMS);
+        if (rawFavs) {
+          const parsedFavs = JSON.parse(rawFavs);
+          if (Array.isArray(parsedFavs)) state.favoriteItems = parsedFavs;
+        }
       } catch (e) {
         console.warn('復元エラー:', e);
       }
@@ -1073,204 +1423,66 @@
 
     /**
      * =========================================================================
-     * 4. PCマウス・スマホ指の両対応 ポインタードラッグ＆ドロップエンジン
+     * 4. タップ専用・スロット選択＆配置＆並び替えロジック ＋ PCマウス専用D&D
      * =========================================================================
      */
-    const pointerDrag = {
-      active: false,
-      started: false,
-      pointerId: null,
-      startX: 0,
-      startY: 0,
-      payload: null,      // { kind: 'pokemon' | 'item' | 'party-slot', data: ... }
-      sourceEl: null,
-      ghostEl: null,
-      currentHoverSlot: null,
-      onTapCallback: null
-    };
+    // マウス操作が可能なPC環境のみ判定（スマホ・タブレットには重いD&Dイベントを一切登録しない）
+    const IS_PC_MOUSE_DEVICE = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    let currentPcDragData = null;
 
-    /**
-     * 任意の要素にドラッグ機能（PCマウス＋スマホタッチ）を付与する
-     */
-    function attachPointerDraggable(el, payloadFactory, onTap = null) {
-      el.classList.add('draggable-card');
+    function handleSlotTap(index) {
+      // PCマウス環境ではドラッグ＆ドロップが使えるため、枠のクリック選択は無効化
+      if (IS_PC_MOUSE_DEVICE) return;
 
-      el.addEventListener('pointerdown', (e) => {
-        // 削除ボタンや特性セレクトなどの操作は除外
-        if (e.target.closest('button, select, option')) return;
-        // マウス右クリックは除外
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-
-        pointerDrag.active = true;
-        pointerDrag.started = false;
-        pointerDrag.pointerId = e.pointerId;
-        pointerDrag.startX = e.clientX;
-        pointerDrag.startY = e.clientY;
-        pointerDrag.payload = payloadFactory();
-        pointerDrag.sourceEl = el;
-        pointerDrag.onTapCallback = onTap;
-
-        el.setPointerCapture(e.pointerId);
-      });
-
-      el.addEventListener('pointermove', (e) => {
-        if (!pointerDrag.active || e.pointerId !== pointerDrag.pointerId) return;
-
-        const dx = e.clientX - pointerDrag.startX;
-        const dy = e.clientY - pointerDrag.startY;
-
-        // 6px以上動いたらドラッグ開始とみなす（タップと区別）
-        if (!pointerDrag.started) {
-          if (Math.hypot(dx, dy) < 6) return;
-          pointerDrag.started = true;
-          pointerDrag.sourceEl.classList.add('drag-source-active');
-          createDragGhost(pointerDrag.payload, e.clientX, e.clientY);
-        }
-
-        // ゴースト位置を更新
-        if (pointerDrag.ghostEl) {
-          pointerDrag.ghostEl.style.left = `${e.clientX}px`;
-          pointerDrag.ghostEl.style.top = `${e.clientY}px`;
-        }
-
-        // カーソル/指の下にあるパーティースロットを検出
-        updateDropTargetHighlight(e.clientX, e.clientY);
-      });
-
-      const endHandler = (e) => {
-        if (!pointerDrag.active || e.pointerId !== pointerDrag.pointerId) return;
-
-        if (pointerDrag.started) {
-          // ドロップ確定処理
-          if (pointerDrag.currentHoverSlot !== null) {
-            executeDropOnSlot(pointerDrag.currentHoverSlot, pointerDrag.payload);
-          }
-        } else if (pointerDrag.onTapCallback) {
-          // 移動距離が小さい場合はタップ/クリックとして実行
-          pointerDrag.onTapCallback();
-        }
-
-        cleanupPointerDrag();
-      };
-
-      el.addEventListener('pointerup', endHandler);
-      el.addEventListener('pointercancel', () => cleanupPointerDrag());
-    }
-
-    // 指・カーソルに追従するゴーストカードを作成
-    function createDragGhost(payload, x, y) {
-      removeDragGhost();
-      const ghost = document.createElement('div');
-      ghost.id = 'drag-ghost';
-      ghost.style.left = `${x}px`;
-      ghost.style.top = `${y}px`;
-
-      if (payload.kind === 'pokemon' || payload.kind === 'party-slot') {
-        const poke = payload.kind === 'pokemon' ? payload.pokemon : payload.slot.pokemon;
-        ghost.className = 'bg-white text-slate-900 rounded-xl p-2 border-2 border-sky-400 flex flex-col items-center w-24';
-        ghost.innerHTML = `
-          <img src="${getPokemonSpriteUrl(poke)}" class="w-14 h-14 object-contain" onerror="this.style.display='none'">
-          <span class="text-xs font-extrabold truncate max-w-full">${poke.name}</span>
-        `;
-      } else if (payload.kind === 'item') {
-        const item = payload.item;
-        const imgUrl = getItemSpriteUrl(item);
-        ghost.className = 'bg-amber-50 text-amber-950 rounded-xl px-3 py-2 border-2 border-amber-400 flex items-center gap-1.5';
-        ghost.innerHTML = `
-          ${imgUrl ? `<img src="${imgUrl}" class="w-6 h-6 object-contain" onerror="this.style.display='none'">` : '<span>🎒</span>'}
-          <span class="text-xs font-extrabold whitespace-nowrap">${item.name}</span>
-        `;
-      }
-
-      document.body.appendChild(ghost);
-      pointerDrag.ghostEl = ghost;
-    }
-
-    function removeDragGhost() {
-      if (pointerDrag.ghostEl) {
-        pointerDrag.ghostEl.remove();
-        pointerDrag.ghostEl = null;
-      }
-    }
-
-    // ポインター座標の下にあるスロットをハイライト
-    function updateDropTargetHighlight(x, y) {
-      const elements = document.elementsFromPoint(x, y);
-      const slotEl = elements.find(el => el.dataset && el.dataset.slotIndex !== undefined);
-
-      // 一旦全スロットのハイライトを解除
-      document.querySelectorAll('[data-slot-index]').forEach(el => {
-        el.classList.remove('drop-highlight-pokemon', 'drop-highlight-item');
-      });
-
-      if (!slotEl) {
-        pointerDrag.currentHoverSlot = null;
+      if (state.selectedSlotIndex === null) {
+        // 未選択ならこの枠を選択状態にする
+        state.selectedSlotIndex = index;
+        renderPartyGrid();
         return;
       }
 
-      const idx = Number(slotEl.dataset.slotIndex);
-      pointerDrag.currentHoverSlot = idx;
-
-      if (pointerDrag.payload.kind === 'item') {
-        slotEl.classList.add('drop-highlight-item');
-      } else {
-        slotEl.classList.add('drop-highlight-pokemon');
+      if (state.selectedSlotIndex === index) {
+        // 同じ枠をもう一度タップしたら選択解除
+        state.selectedSlotIndex = null;
+        renderPartyGrid();
+        return;
       }
-    }
 
-    function cleanupPointerDrag() {
-      if (pointerDrag.sourceEl) {
-        pointerDrag.sourceEl.classList.remove('drag-source-active');
-      }
-      document.querySelectorAll('[data-slot-index]').forEach(el => {
-        el.classList.remove('drop-highlight-pokemon', 'drop-highlight-item');
-      });
-      removeDragGhost();
-      pointerDrag.active = false;
-      pointerDrag.started = false;
-      pointerDrag.pointerId = null;
-      pointerDrag.payload = null;
-      pointerDrag.sourceEl = null;
-      pointerDrag.currentHoverSlot = null;
-      pointerDrag.onTapCallback = null;
-    }
-
-    // ドロップ時の状態更新
-    function executeDropOnSlot(targetIndex, payload) {
-      if (!payload) return;
-
-      if (payload.kind === 'pokemon') {
-        const keepItem = state.party[targetIndex]?.item || null;
-        const abilities = Array.isArray(payload.pokemon.abilities) ? payload.pokemon.abilities : [];
-        state.party[targetIndex] = {
-          pokemon: { ...payload.pokemon, abilities },
-          ability: abilities[0] || '',
-          item: keepItem
-        };
-        renderAll();
-        showToast(`スロット${targetIndex + 1} に ${payload.pokemon.name} を配置しました`, 'success');
-      } else if (payload.kind === 'party-slot') {
-        const fromIndex = payload.fromIndex;
-        if (fromIndex === targetIndex) return;
-        const temp = state.party[targetIndex];
-        state.party[targetIndex] = state.party[fromIndex];
-        state.party[fromIndex] = temp;
-        renderAll();
-      } else if (payload.kind === 'item') {
-        if (!state.party[targetIndex]) {
-          showToast('先にポケモンを枠へ配置してから持ち物をドロップしてください', 'warning');
-          return;
-        }
-        state.party[targetIndex].item = { ...payload.item };
-        renderAll();
-        showToast(`${state.party[targetIndex].pokemon.name} に ${payload.item.name} を装備しました`, 'success');
-      }
+      // 別の枠が選択されている状態で他の枠をタップ → 2つの枠の中身を入れ替え！
+      const fromIndex = state.selectedSlotIndex;
+      const temp = state.party[index];
+      state.party[index] = state.party[fromIndex];
+      state.party[fromIndex] = temp;
+      state.selectedSlotIndex = null;
+      renderAll();
+      showToast(`スロット${fromIndex + 1} と スロット${index + 1} を入れ替えました`, 'info');
     }
 
     function assignPokemonToFirstEmptySlot(poke) {
+      // 配置先スロットが明示選択されていればそこへ配置・上書き
+      if (state.selectedSlotIndex !== null && state.selectedSlotIndex >= 0 && state.selectedSlotIndex < 6) {
+        const targetIdx = state.selectedSlotIndex;
+        const keepItem = state.party[targetIdx]?.item || null;
+        const abilities = Array.isArray(poke.abilities) ? poke.abilities : [];
+        state.party[targetIdx] = {
+          pokemon: { ...poke, abilities },
+          ability: abilities[0] || '',
+          item: keepItem
+        };
+        state.selectedSlotIndex = null;
+        renderAll();
+        showToast(`スロット${targetIdx + 1} に ${poke.name} を配置しました`, 'success');
+        return;
+      }
+
       const emptyIdx = state.party.findIndex(s => s === null);
       if (emptyIdx === -1) {
-        showToast('パーティー6枠は満員です（ドラッグで上書きできます）', 'warning');
+        showToast(
+          IS_PC_MOUSE_DEVICE
+            ? '6枠満員です！入れ替えたい枠へ直接ドラッグ＆ドロップしてください'
+            : '6枠満員です！上の手持ち枠をタップして選択してからポケモンをタップすると上書きできます',
+          'warning'
+        );
         return;
       }
       const abilities = Array.isArray(poke.abilities) ? poke.abilities : [];
@@ -1288,6 +1500,61 @@
      * 5. 画面レンダリング処理
      * =========================================================================
      */
+    function renderMobilePartyDock() {
+      const dockGrid = document.getElementById('mobile-party-dock-grid');
+      const hintEl = document.getElementById('mobile-dock-hint');
+      if (!dockGrid) return;
+
+      if (hintEl) {
+        if (state.selectedSlotIndex !== null) {
+          hintEl.innerHTML = `<span class="text-sky-300 font-bold">枠${state.selectedSlotIndex + 1} 選択中！</span> 下をタップで配置 ／ 別枠タップで入替`;
+        } else {
+          hintEl.textContent = '枠タップで配置先指定・並び替え';
+        }
+      }
+
+      dockGrid.innerHTML = '';
+      state.party.forEach((slot, index) => {
+        const isSelected = state.selectedSlotIndex === index;
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `tap-card relative rounded-lg border-2 p-1 flex flex-col items-center justify-center min-h-[54px] transition ${
+          isSelected
+            ? 'border-sky-400 bg-sky-500/30 ring-2 ring-sky-400/70 scale-[1.03]'
+            : slot
+              ? 'bg-white text-slate-900 border-slate-300 shadow-xs active:scale-95'
+              : 'bg-[#25313a] text-slate-400 border-dashed border-sky-400/40 active:scale-95'
+        }`;
+
+        if (!slot) {
+          cell.innerHTML = `
+            <span class="text-[9px] font-extrabold ${isSelected ? 'text-sky-200' : 'text-sky-300/70'}">${index + 1}</span>
+            <span class="text-xs leading-none mt-0.5 ${isSelected ? 'text-white' : 'text-slate-400'}">＋</span>
+          `;
+        } else {
+          const itemImg = slot.item ? getItemSpriteUrl(slot.item) : null;
+          const itemBadge = slot.item
+            ? `<div class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-amber-100 border border-amber-400 flex items-center justify-center shadow-xs pointer-events-none">
+                 ${itemImg
+                   ? `<img src="${itemImg}" class="w-3 h-3 object-contain" onerror="this.outerHTML='<span class=\\'text-[8px]\\'>🎒</span>'">`
+                   : `<span class="text-[8px]">🎒</span>`
+                 }
+               </div>`
+            : '';
+
+          cell.innerHTML = `
+            <span class="absolute top-0.5 left-1 text-[8px] font-black ${isSelected ? 'text-sky-200' : 'text-slate-400'} pointer-events-none">${index + 1}</span>
+            <img src="${getPokemonSpriteUrl(slot.pokemon)}" alt="${slot.pokemon.name}" class="w-8 h-8 object-contain pointer-events-none" onerror="this.style.display='none'">
+            <span class="text-[8px] font-extrabold truncate max-w-full leading-none pointer-events-none ${isSelected ? 'text-white' : 'text-slate-800'}">${slot.pokemon.name}</span>
+            ${itemBadge}
+          `;
+        }
+
+        cell.addEventListener('click', () => handleSlotTap(index));
+        dockGrid.appendChild(cell);
+      });
+    }
+
     function renderPartyGrid() {
       const grid = document.getElementById('party-grid');
       grid.innerHTML = '';
@@ -1295,34 +1562,120 @@
 
       state.party.forEach((slot, index) => {
         if (slot) count++;
+        const isSelected = state.selectedSlotIndex === index;
 
         const cell = document.createElement('div');
-        cell.dataset.slotIndex = index;
-        cell.className = `relative rounded-lg border-2 transition-colors duration-150 flex flex-col justify-between p-2 min-h-[140px] ${
-          slot
-            ? 'bg-white text-slate-900 border-slate-300 shadow-md group'
-            : 'bg-[#2b3943]/90 hover:bg-[#31414d] text-slate-300 border-dashed border-sky-400/35'
+        cell.className = `tap-card relative rounded-lg border-2 transition duration-150 flex flex-col justify-between p-2 min-h-[140px] ${
+          IS_PC_MOUSE_DEVICE ? (slot ? 'cursor-grab active:cursor-grabbing' : '') : 'cursor-pointer'
+        } ${
+          isSelected
+            ? 'border-sky-400 ring-2 ring-sky-400/70 ' + (slot ? 'bg-sky-50 text-slate-900 shadow-md group' : 'bg-sky-900/35 text-sky-100 border-dashed')
+            : slot
+              ? 'bg-white text-slate-900 border-slate-300 shadow-md group hover:border-sky-300'
+              : 'bg-[#2b3943]/90 hover:bg-[#31414d] text-slate-300 border-dashed border-sky-400/35'
         }`;
+
+        // タッチデバイスのみ：枠自体をタップしたときの選択・並び替え処理
+        if (!IS_PC_MOUSE_DEVICE) {
+          cell.addEventListener('click', (e) => {
+            if (e.target.closest('button, select, option')) return;
+            handleSlotTap(index);
+          });
+        }
+
+        // PCマウス環境のみ：手持ち枠のドラッグ＆ドロップ対応
+        if (IS_PC_MOUSE_DEVICE) {
+          if (slot) {
+            cell.draggable = true;
+            cell.addEventListener('dragstart', (e) => {
+              if (e.target.closest('button, select, option')) {
+                e.preventDefault();
+                return;
+              }
+              currentPcDragData = { type: 'slot', fromIndex: index };
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', `slot:${index}`);
+              cell.style.opacity = '0.5';
+            });
+            cell.addEventListener('dragend', () => {
+              cell.style.opacity = '1';
+              currentPcDragData = null;
+            });
+          }
+
+          cell.addEventListener('dragover', (e) => {
+            if (!currentPcDragData) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = currentPcDragData.type === 'slot' ? 'move' : 'copy';
+            cell.classList.remove('slot-drop-hover', 'slot-drop-hover-item');
+            if (currentPcDragData.type === 'item') {
+              cell.classList.add('slot-drop-hover-item');
+            } else {
+              cell.classList.add('slot-drop-hover');
+            }
+          });
+
+          cell.addEventListener('dragleave', (e) => {
+            if (!cell.contains(e.relatedTarget)) {
+              cell.classList.remove('slot-drop-hover', 'slot-drop-hover-item');
+            }
+          });
+
+          cell.addEventListener('drop', (e) => {
+            e.preventDefault();
+            cell.classList.remove('slot-drop-hover', 'slot-drop-hover-item');
+            if (!currentPcDragData) return;
+
+            const drag = currentPcDragData;
+            currentPcDragData = null;
+            state.selectedSlotIndex = null;
+
+            if (drag.type === 'pokemon') {
+              const keepItem = state.party[index]?.item || null;
+              const abilities = Array.isArray(drag.poke.abilities) ? drag.poke.abilities : [];
+              state.party[index] = {
+                pokemon: { ...drag.poke, abilities },
+                ability: abilities[0] || '',
+                item: keepItem
+              };
+              renderAll();
+              showToast(`スロット${index + 1} に ${drag.poke.name} を配置しました`, 'success');
+            } else if (drag.type === 'item') {
+              if (!state.party[index]) {
+                showToast(`スロット${index + 1} には先にポケモンを配置してください`, 'warning');
+                return;
+              }
+              state.party[index].item = { ...drag.item };
+              renderAll();
+              showToast(`${state.party[index].pokemon.name} に ${drag.item.name} を装備しました`, 'success');
+            } else if (drag.type === 'slot') {
+              if (drag.fromIndex === index) return;
+              const temp = state.party[index];
+              state.party[index] = state.party[drag.fromIndex];
+              state.party[drag.fromIndex] = temp;
+              renderAll();
+              showToast(`スロット${drag.fromIndex + 1} と スロット${index + 1} を入れ替えました`, 'info');
+            }
+          });
+        }
 
         if (!slot) {
           cell.innerHTML = `
-            <div class="flex items-center justify-between text-[11px] font-bold text-sky-300/75">
+            <div class="flex items-center justify-between text-[11px] font-bold text-sky-300/75 pointer-events-none">
               <span>SLOT ${index + 1}</span>
+              ${isSelected ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-sky-500 text-white">選択中</span>' : ''}
             </div>
             <div class="flex-1 flex flex-col items-center justify-center text-center opacity-75 pointer-events-none">
               <span class="text-xl mb-0.5 text-sky-300/80">＋</span>
-              <span class="text-[10px]">ここにドロップ</span>
+              <span class="text-[10px]">${
+                IS_PC_MOUSE_DEVICE
+                  ? 'ここにドロップ / 候補をクリック'
+                  : (isSelected ? '下のポケモンをタップで配置' : 'タップで枠を選択')
+              }</span>
             </div>
             <div class="h-4"></div>
           `;
         } else {
-          // スロット間ドラッグによる入れ替え対応
-          attachPointerDraggable(cell, () => ({
-            kind: 'party-slot',
-            fromIndex: index,
-            slot: slot
-          }));
-
           const poke = slot.pokemon;
           const item = slot.item;
           const spriteUrl = getPokemonSpriteUrl(poke);
@@ -1372,7 +1725,7 @@
                   <span class="leading-tight break-all line-clamp-1" title="${item.name}">${item.name}</span>
                   ${isAirBalloon ? `<span class="shrink-0 text-[8px] px-1 rounded bg-sky-600 text-white font-extrabold">地面無効</span>` : ''}
                 </div>
-                <button type="button" data-remove-item="${index}" title="持ち物を外す" class="text-amber-800 hover:text-rose-600 font-extrabold px-0.5 rounded shrink-0">
+                <button type="button" data-remove-item="${index}" title="持ち物を外す" class="text-amber-800 hover:text-rose-600 font-extrabold px-1 rounded shrink-0">
                   ×
                 </button>
               </div>
@@ -1388,10 +1741,10 @@
           cell.innerHTML = `
             <div class="flex items-center justify-between gap-1">
               <div class="flex items-center gap-1">
-                <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-white">No.${index + 1}</span>
-                ${getMegaBadgeHtml(poke.name)}
+                <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isSelected ? 'bg-sky-600 text-white' : 'bg-slate-800 text-white'}">No.${index + 1}</span>
+                ${isSelected ? '<span class="text-[9px] font-extrabold text-sky-700">選択中</span>' : getMegaBadgeHtml(poke.name)}
               </div>
-              <button type="button" data-remove-poke="${index}" title="外す" class="text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full w-5 h-5 flex items-center justify-center text-sm font-bold">
+              <button type="button" data-remove-poke="${index}" title="外す" class="text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full w-6 h-6 flex items-center justify-center text-base font-bold">
                 &times;
               </button>
             </div>
@@ -1461,6 +1814,7 @@
         });
       });
 
+      renderMobilePartyDock();
       renderWeaknessSummary();
     }
 
@@ -1517,7 +1871,7 @@
       if (filtered.length === 0) {
         grid.innerHTML = `
           <div class="col-span-full py-8 text-center text-slate-400 text-xs sm:text-sm">
-            一致するポケモンがいません。「📥 データ読込」からスプレッドシートの表を取り込めます。
+            一致するポケモンがいません。「📥 読込」からスプレッドシートの表を取り込めます。
           </div>
         `;
         return;
@@ -1525,14 +1879,23 @@
 
       grid.innerHTML = '';
       filtered.forEach(poke => {
-        const card = document.createElement('div');
-        card.className = 'group relative bg-white hover:bg-sky-50 text-slate-900 rounded-lg p-2 border-2 border-slate-300 hover:border-sky-400 shadow-sm cursor-grab active:cursor-grabbing flex flex-col items-center justify-between transition';
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'tap-card group relative bg-white hover:bg-sky-50 active:scale-95 text-slate-900 rounded-lg p-2 border-2 border-slate-300 hover:border-sky-400 shadow-sm cursor-pointer flex flex-col items-center justify-between transition text-center';
+        card.addEventListener('click', () => assignPokemonToFirstEmptySlot(poke));
 
-        attachPointerDraggable(
-          card,
-          () => ({ kind: 'pokemon', pokemon: poke }),
-          () => assignPokemonToFirstEmptySlot(poke)
-        );
+        // PCマウス環境のみ：候補ポケモンのドラッグ対応
+        if (IS_PC_MOUSE_DEVICE) {
+          card.draggable = true;
+          card.addEventListener('dragstart', (e) => {
+            currentPcDragData = { type: 'pokemon', poke };
+            e.dataTransfer.effectAllowed = 'copy';
+            e.dataTransfer.setData('text/plain', `pokemon:${poke.id}`);
+          });
+          card.addEventListener('dragend', () => {
+            currentPcDragData = null;
+          });
+        }
 
         card.innerHTML = `
           <div class="w-full flex items-center justify-between gap-1 pointer-events-none min-h-[16px]">
@@ -1568,8 +1931,18 @@
         ...[...presentCats].filter(c => !fixedOrder.includes(c))
       ];
 
+      const favCount = state.candidateItems.filter(i => state.favoriteItems.includes(i.name)).length;
+      const recActive = state.filterItemCategory === 'recommended';
+      const favActive = state.filterItemCategory === 'favorites';
       const allActive = state.filterItemCategory === 'all';
+
       let html = `
+        <button data-item-cat="recommended" class="px-2.5 py-1 rounded-full font-bold shrink-0 transition flex items-center gap-1 ${
+          recActive ? 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 ring-1 ring-white shadow-xs' : 'bg-slate-700/90 text-amber-200 hover:bg-slate-600 border border-amber-400/30'
+        }">✨ おすすめ</button>
+        <button data-item-cat="favorites" class="px-2.5 py-1 rounded-full font-bold shrink-0 transition flex items-center gap-1 ${
+          favActive ? 'bg-yellow-400 text-slate-950 ring-1 ring-white' : 'bg-slate-700/80 text-yellow-200 hover:bg-slate-600'
+        }">★ お気に入り <span class="opacity-80 text-[10px]">${favCount}</span></button>
         <button data-item-cat="all" class="px-2.5 py-1 rounded-full font-bold shrink-0 transition ${
           allActive ? 'bg-amber-500 text-slate-950' : 'bg-slate-700/80 text-slate-300 hover:bg-slate-600'
         }">すべて (${state.candidateItems.length})</button>
@@ -1596,13 +1969,32 @@
     }
 
     function equipItemToFirstAvailableSlot(item) {
+      // スロットが選択されている場合はそこへ直接装備
+      if (state.selectedSlotIndex !== null && state.selectedSlotIndex >= 0 && state.selectedSlotIndex < 6) {
+        const targetIdx = state.selectedSlotIndex;
+        if (!state.party[targetIdx]) {
+          showToast(`スロット${targetIdx + 1} には先にポケモンを配置してください`, 'warning');
+          return;
+        }
+        state.party[targetIdx].item = { ...item };
+        state.selectedSlotIndex = null;
+        renderAll();
+        showToast(`${state.party[targetIdx].pokemon.name} に ${item.name} を装備しました`, 'success');
+        return;
+      }
+
       const targetIdx = state.party.findIndex(s => s !== null && !s.item);
       if (targetIdx === -1) {
         const hasPokemon = state.party.some(s => s !== null);
         if (!hasPokemon) {
-          showToast('先にポケモンを左の枠へ配置してください', 'warning');
+          showToast('先にポケモンを手持ち枠へ配置してください', 'warning');
         } else {
-          showToast('空いている持ち物枠がありません（ドラッグで上書きできます）', 'info');
+          showToast(
+            IS_PC_MOUSE_DEVICE
+              ? '空き持ち物枠がありません（装備させたいポケモン枠へ直接ドラッグ＆ドロップで上書きできます）'
+              : '空き持ち物枠がありません（上のポケモン枠をタップ選択してから装備すると上書きできます）',
+            'info'
+          );
         }
         return;
       }
@@ -1614,35 +2006,107 @@
     function renderCandidateItemGrid() {
       const grid = document.getElementById('candidate-item-grid');
       const keyword = state.filterItemText.trim().toLowerCase();
+      const recMap = getPartyItemRecommendations();
+      const favSet = new Set(state.favoriteItems);
 
-      const filtered = state.candidateItems.filter(item => {
+      let filtered = state.candidateItems.filter(item => {
         const cat = item.category || '汎用';
-        const matchCat = state.filterItemCategory === 'all' || cat === state.filterItemCategory;
-        const matchText = !keyword || item.name.toLowerCase().includes(keyword) || cat.toLowerCase().includes(keyword);
+        const isFav = favSet.has(item.name);
+        const rec = recMap.get(item.name);
+
+        let matchCat = true;
+        if (state.filterItemCategory === 'recommended') {
+          matchCat = isFav || Boolean(rec);
+        } else if (state.filterItemCategory === 'favorites') {
+          matchCat = isFav;
+        } else if (state.filterItemCategory !== 'all') {
+          matchCat = cat === state.filterItemCategory;
+        }
+
+        const matchText = !keyword ||
+          item.name.toLowerCase().includes(keyword) ||
+          cat.toLowerCase().includes(keyword) ||
+          (rec?.reason && rec.reason.toLowerCase().includes(keyword));
         return matchCat && matchText;
+      });
+
+      // おすすめ順 / お気に入り優先ソート
+      filtered = [...filtered].sort((a, b) => {
+        const aFav = favSet.has(a.name) ? 1 : 0;
+        const bFav = favSet.has(b.name) ? 1 : 0;
+        const aRec = recMap.get(a.name)?.score || 0;
+        const bRec = recMap.get(b.name)?.score || 0;
+
+        if (state.filterItemCategory === 'recommended') {
+          // 手持ち専用・メガストーン（score >= 600）は★お気に入りよりさらに最優先、次に★お気に入り、次に定番
+          const aPriority = aRec >= 600 ? aRec + (aFav ? 50 : 0) : (aFav ? 500 : aRec);
+          const bPriority = bRec >= 600 ? bRec + (bFav ? 50 : 0) : (bFav ? 500 : bRec);
+          if (bPriority !== aPriority) return bPriority - aPriority;
+        } else {
+          if (bFav !== aFav) return bFav - aFav;
+          if (bRec !== aRec) return bRec - aRec;
+        }
+        return 0;
       });
 
       document.getElementById('candidate-item-count').textContent = `${filtered.length}件`;
       grid.innerHTML = '';
 
       if (filtered.length === 0) {
-        grid.innerHTML = `<div class="col-span-full py-4 text-center text-slate-400 text-xs">該当する持ち物がありません</div>`;
+        const emptyMsg = state.filterItemCategory === 'favorites'
+          ? '★お気に入り登録された持ち物がありません（カードの右上「☆」でピン留めできます）'
+          : '該当する持ち物がありません';
+        grid.innerHTML = `<div class="col-span-full py-4 text-center text-slate-400 text-xs">${emptyMsg}</div>`;
         return;
       }
 
       filtered.forEach(item => {
-        const pill = document.createElement('div');
-        pill.className = 'bg-white hover:bg-amber-50 text-slate-900 rounded-lg px-2 py-1.5 border-2 border-slate-300 hover:border-amber-400 shadow-sm cursor-grab active:cursor-grabbing flex items-center gap-1.5 transition';
+        const isFav = favSet.has(item.name);
+        const rec = recMap.get(item.name);
+        const isPartySynergy = rec && rec.score >= 600;
 
-        attachPointerDraggable(
-          pill,
-          () => ({ kind: 'item', item: item }),
-          () => equipItemToFirstAvailableSlot(item)
-        );
+        const cardWrap = document.createElement('div');
+        cardWrap.className = `tap-card relative rounded-lg border-2 shadow-sm transition flex items-stretch ${
+          isPartySynergy
+            ? 'bg-amber-50/95 hover:bg-amber-100 border-amber-400 text-slate-900'
+            : isFav
+              ? 'bg-yellow-50/90 hover:bg-amber-50 border-yellow-400/80 text-slate-900'
+              : 'bg-white hover:bg-amber-50 border-slate-300 hover:border-amber-400 text-slate-900'
+        }`;
+
+        // PCマウス環境のみ：候補持ち物のドラッグ対応
+        if (IS_PC_MOUSE_DEVICE) {
+          cardWrap.draggable = true;
+          cardWrap.addEventListener('dragstart', (e) => {
+            if (e.target.closest('[data-fav-btn]')) {
+              e.preventDefault();
+              return;
+            }
+            currentPcDragData = { type: 'item', item };
+            e.dataTransfer.effectAllowed = 'copy';
+            e.dataTransfer.setData('text/plain', `item:${item.id}`);
+          });
+          cardWrap.addEventListener('dragend', () => {
+            currentPcDragData = null;
+          });
+        }
+
+        const equipBtn = document.createElement('button');
+        equipBtn.type = 'button';
+        equipBtn.className = 'flex-1 min-w-0 px-2 py-1.5 flex items-center gap-1.5 text-left active:scale-95 transition cursor-pointer';
+        equipBtn.addEventListener('click', () => equipItemToFirstAvailableSlot(item));
 
         const imgUrl = getItemSpriteUrl(item);
         const fallbackIcon = item.category === 'メガストーン' ? '💎' : item.category === '半減きのみ' ? '🍒' : '🎒';
-        pill.innerHTML = `
+
+        let subBadgeHtml = `<span class="text-[8px] sm:text-[9px] text-slate-500 leading-none truncate">${item.category || '汎用'}</span>`;
+        if (rec && rec.score >= 600) {
+          subBadgeHtml = `<span class="text-[8px] font-extrabold px-1 py-0.2 rounded bg-amber-500 text-slate-950 leading-none shrink-0" title="${rec.reason}">${rec.tag}</span><span class="text-[8px] text-amber-900 font-bold truncate">${rec.reason}</span>`;
+        } else if (rec && state.filterItemCategory === 'recommended') {
+          subBadgeHtml = `<span class="text-[8px] font-bold px-1 py-0.2 rounded bg-slate-200 text-slate-700 leading-none shrink-0">定番</span><span class="text-[8px] text-slate-500 truncate">${item.category || '汎用'}</span>`;
+        }
+
+        equipBtn.innerHTML = `
           <div class="w-5 h-5 sm:w-6 sm:h-6 rounded bg-slate-100 flex items-center justify-center shrink-0 border border-slate-200 pointer-events-none">
             ${imgUrl
               ? `<img src="${imgUrl}" alt="${item.name}" class="w-4 h-4 sm:w-5 sm:h-5 object-contain" onerror="this.outerHTML='<span class=\\'text-[11px]\\'>${fallbackIcon}</span>'">`
@@ -1651,10 +2115,28 @@
           </div>
           <div class="min-w-0 flex-1 pointer-events-none">
             <div class="text-[10px] sm:text-[11px] font-bold text-slate-900 leading-tight break-words">${item.name}</div>
-            <div class="text-[8px] sm:text-[9px] text-slate-500 leading-none mt-0.5">${item.category || '汎用'}</div>
+            <div class="flex items-center gap-1 mt-0.5 min-w-0">
+              ${subBadgeHtml}
+            </div>
           </div>
         `;
-        grid.appendChild(pill);
+
+        const favBtn = document.createElement('button');
+        favBtn.type = 'button';
+        favBtn.setAttribute('data-fav-btn', '1');
+        favBtn.title = isFav ? 'お気に入り解除' : 'お気に入りにピン留め';
+        favBtn.className = `px-1.5 flex items-center justify-center text-xs sm:text-sm border-l border-slate-200/80 transition shrink-0 ${
+          isFav ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 hover:text-amber-400'
+        }`;
+        favBtn.textContent = isFav ? '★' : '☆';
+        favBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleFavoriteItem(item.name);
+        });
+
+        cardWrap.appendChild(equipBtn);
+        cardWrap.appendChild(favBtn);
+        grid.appendChild(cardWrap);
       });
     }
 
@@ -1689,13 +2171,11 @@
           const selectedAbility = slot.ability || slot.pokemon.abilities?.[0] || '';
           const abilityFx = DEFENSIVE_ABILITY_EFFECTS[selectedAbility];
 
-          // 持ち物「ふうせん」装備時はじめんタイプを無効（0倍）として扱う
           if (atkType === 'ground' && slot.item?.name === 'ふうせん') {
             immunes.push(`${pokeName}(ふうせん)`);
             return;
           }
 
-          // 特性によるタイプ無効判定（ふゆう・もらいび・ちょすい・よびみず・ちくでん・ひらいしん・そうしょく・どしょく等）
           if (abilityFx && abilityFx[atkType] === 0) {
             immunes.push(`${pokeName}(${selectedAbility})`);
             return;
@@ -1707,7 +2187,6 @@
             if (eff !== undefined) mult *= eff;
           });
 
-          // 特性による半減・倍率補正（あついしぼう・たいねつ・きよめのしお・すいほう等）
           if (abilityFx && abilityFx[atkType] !== undefined) {
             mult *= abilityFx[atkType];
           }
@@ -1742,13 +2221,11 @@
         }).join('');
       }
 
-      // 通ってしまうタイプ（無効0体 かつ 半減0体）
       if (unresistedContainer) {
         const unresistedTypes = Object.keys(TYPE_INFO).filter(
           t => immuneMembersMap[t].length === 0 && resistMembersMap[t].length === 0
         );
 
-        // 弱点2体以上かつ受け先0体（特に危険な一貫タイプ）を先頭に並べる
         unresistedTypes.sort((a, b) => (weaknessCounts[b] || 0) - (weaknessCounts[a] || 0));
 
         if (unresistedTypes.length === 0) {
@@ -1774,13 +2251,11 @@
         }
       }
 
-      // 無効・半減で受けられるタイプ一覧
       if (resistedContainer) {
         const coveredTypes = Object.keys(TYPE_INFO).filter(
           t => immuneMembersMap[t].length > 0 || resistMembersMap[t].length > 0
         );
 
-        // 無効持ちが多い順 → 半減持ちが多い順でソート
         coveredTypes.sort((a, b) => {
           const diffImm = immuneMembersMap[b].length - immuneMembersMap[a].length;
           if (diffImm !== 0) return diffImm;
@@ -1893,6 +2368,7 @@
       if (!target) return;
       state.partyName = target.name;
       state.activePresetId = target.id;
+      state.selectedSlotIndex = null;
       state.party = JSON.parse(JSON.stringify(target.party));
       renderAll();
       showToast(`「${target.name}」を読み込みました`, 'success');
@@ -1926,7 +2402,6 @@
         minute: '2-digit'
       });
 
-      // 「+別名保存」の場合は強制的に新しいIDで保存
       if (forceNew) {
         const finalName = state.presets.some(p => p.name === name) ? `${name} (コピー)` : name;
         const newPreset = {
@@ -1944,7 +2419,6 @@
         return;
       }
 
-      // 編集中プリセットがあり、名前が一致している場合はそのまま上書き保存
       const activePreset = state.presets.find(p => p.id === state.activePresetId);
       if (activePreset && activePreset.name === name) {
         activePreset.party = JSON.parse(JSON.stringify(state.party));
@@ -1955,7 +2429,6 @@
         return;
       }
 
-      // 同じ名前の別プリセットが既に存在する場合は上書き／別名保存の選択モーダルを表示
       const sameNamePreset = state.presets.find(p => p.name === name);
       if (sameNamePreset) {
         openModal('💾 同名のパーティーが既に存在します', `
@@ -1989,7 +2462,6 @@
         return;
       }
 
-      // 完全に新しいパーティー名として保存
       const newPreset = {
         id: Date.now(),
         name,
@@ -2008,12 +2480,6 @@
      * 6. スプレッドシート (TSV) / CSV 柔軟パーサー & データ読込モーダル
      * =========================================================================
      */
-
-    /**
-     * スプレッドシートからのコピペ(TSV)またはCSVテキストを解析してポケモン配列を返す
-     * 対応列: 全国図鑑(または図鑑No/id), 名前(またはポケモン名), タイプ1, タイプ2
-     * （特性1・特性2・夢特性・種族値などの余分な列が含まれていても自動で無視して取り込みます）
-     */
     function parsePokemonTableText(rawText) {
       const lines = rawText
         .split(/\r?\n/)
@@ -2022,11 +2488,9 @@
 
       if (lines.length === 0) return [];
 
-      // 区切り文字を自動判定（タブが含まれていればTSV、なければカンマCSV）
       const delimiter = lines[0].includes('\t') ? '\t' : ',';
       const rows = lines.map(line => line.split(delimiter).map(cell => cell.replace(/^["']|["']$/g, '').trim()));
 
-      // ヘッダー行の検出
       let startRow = 0;
       let colMap = { id: 0, name: 1, type1: 2, type2: 3, a1: 4, a2: 5, ha: 6 };
 
@@ -2050,7 +2514,6 @@
           else if (/^特性$/i.test(colName) && colMap.a1 === -1) colMap.a1 = idx;
         });
       } else {
-        // ヘッダーなしの場合、1列目が数値なら [図鑑, 名前, タイプ1, タイプ2, 特性1, 特性2, 夢特性] と推測
         if (/^\d+$/.test(firstRow[0])) {
           colMap = { id: 0, name: 1, type1: 2, type2: 3, a1: 4, a2: 5, ha: 6 };
         } else if (firstRow[1] && /^\d+$/.test(firstRow[1])) {
@@ -2070,7 +2533,6 @@
         const rawA2 = colMap.a2 >= 0 ? r[colMap.a2] : '';
         const rawHA = colMap.ha >= 0 ? r[colMap.ha] : '';
 
-        // 図鑑番号から数字抽出（例: "0485" や "#485" -> 485）
         const numMatch = String(rawId || '').match(/\d+/);
         const dexId = numMatch ? parseInt(numMatch[0], 10) : null;
         const name = rawName || (dexId ? `ポケモン#${dexId}` : '');
@@ -2078,7 +2540,6 @@
         if (!dexId && !name) continue;
 
         const types = [];
-        // 「ほのお/はがね」のように1セルにスラッシュ区切りで入っている場合にも対応
         if (rawT1 && rawT1.includes('/')) {
           rawT1.split('/').forEach(part => {
             const nt = normalizeType(part);
@@ -2102,9 +2563,6 @@
       return parsedList;
     }
 
-    /**
-     * 持ち物リストの解析（名前,カテゴリー の2列CSV/TSV、または1行1アイテム対応）
-     */
     function parseItemsText(rawText) {
       const lines = rawText
         .split(/\r?\n/)
@@ -2140,7 +2598,6 @@
       const currentItemsText = ['名前,カテゴリー', ...state.candidateItems.map(i => `${i.name},${i.category || '汎用'}`)].join('\n');
 
       openModal('📥 データ読込 (スプレッドシート貼付 / CSV)', `
-        <!-- タブ切り替え -->
         <div class="flex border-b border-slate-700 gap-2">
           <button id="tab-import-poke" class="px-3 py-2 text-xs sm:text-sm font-bold border-b-2 border-emerald-400 text-emerald-300">
             1. 候補ポケモン読込
@@ -2150,7 +2607,6 @@
           </button>
         </div>
 
-        <!-- パネル1: ポケモン読込 -->
         <div id="panel-import-poke" class="space-y-3">
           <div class="bg-[#1b2327] border border-slate-600/80 rounded-xl p-3 text-xs text-slate-300 space-y-1">
             <div class="font-bold text-emerald-300">📋 Googleスプレッドシート・Excelからそのままコピペできます</div>
@@ -2196,7 +2652,6 @@
           </div>
         </div>
 
-        <!-- パネル2: 持ち物編集・読込 -->
         <div id="panel-import-item" class="hidden space-y-3">
           <div class="bg-[#1b2327] border border-slate-600/80 rounded-xl p-3 text-xs text-slate-300">
             <div class="font-bold text-amber-300 mb-1">🎒 候補持ち物リスト（名前,カテゴリー の形式）</div>
@@ -2227,17 +2682,16 @@
         </div>
       `);
 
-      // タブ切替イベント
       const tabPoke = document.getElementById('tab-import-poke');
-      // 初期373体に戻すボタン
-      document.getElementById('btn-reset-master-poke').addEventListener('click', () => {
-        state.candidatePokemon = [...INITIAL_POKEMON];
-        state.filterPokeText = '';
-        state.filterPokeType = 'all';
-        renderTypeFilterBar();
-        renderAll();
-        closeModal();
-        showToast('チャンピオンズ標準マスターデータ（373体）に戻しました', 'success');
+      const tabItem = document.getElementById('tab-import-item');
+      const panelPoke = document.getElementById('panel-import-poke');
+      const panelItem = document.getElementById('panel-import-item');
+
+      tabPoke.addEventListener('click', () => {
+        tabPoke.className = 'px-3 py-2 text-xs sm:text-sm font-bold border-b-2 border-emerald-400 text-emerald-300';
+        tabItem.className = 'px-3 py-2 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200';
+        panelPoke.classList.remove('hidden');
+        panelItem.classList.add('hidden');
       });
 
       tabItem.addEventListener('click', () => {
@@ -2247,7 +2701,6 @@
         panelPoke.classList.add('hidden');
       });
 
-      // CSVファイル選択時の読み込み（ポケモン）
       document.getElementById('csv-file-input').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -2259,7 +2712,6 @@
         reader.readAsText(file, 'UTF-8');
       });
 
-      // CSVファイル選択時の読み込み（持ち物）
       document.getElementById('item-csv-file-input').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -2271,7 +2723,6 @@
         reader.readAsText(file, 'UTF-8');
       });
 
-      // 初期372体に戻すボタン
       document.getElementById('btn-reset-master-poke').addEventListener('click', () => {
         state.candidatePokemon = [...INITIAL_POKEMON];
         state.filterPokeText = '';
@@ -2279,10 +2730,9 @@
         renderTypeFilterBar();
         renderAll();
         closeModal();
-        showToast('チャンピオンズ標準マスターデータ（372体）に戻しました', 'success');
+        showToast('チャンピオンズ標準マスターデータ（373体）に戻しました', 'success');
       });
 
-      // 初期178種に戻すボタン
       document.getElementById('btn-reset-master-item').addEventListener('click', () => {
         state.candidateItems = [...INITIAL_ITEMS];
         state.filterItemText = '';
@@ -2292,7 +2742,6 @@
         showToast('チャンピオンズ標準持ち物データ（178種）に戻しました', 'success');
       });
 
-      // ポケモン反映ボタン
       document.getElementById('btn-exec-import-poke').addEventListener('click', () => {
         const raw = document.getElementById('import-poke-textarea').value;
         const parsed = parsePokemonTableText(raw);
@@ -2315,7 +2764,6 @@
         showToast(`${parsed.length}件のポケモンデータを反映しました！`, 'success');
       });
 
-      // 持ち物反映ボタン
       document.getElementById('btn-exec-import-item').addEventListener('click', () => {
         const raw = document.getElementById('import-item-textarea').value;
         const parsedItems = parseItemsText(raw);
@@ -2382,9 +2830,6 @@
       });
     }
 
-    /**
-     * パーティーデータ（パーティー名・6体のポケモン・持ち物）をURLハッシュへエンコード／デコード
-     */
     function encodePartyToShareHash() {
       const compactPayload = {
         n: state.partyName.trim(),
@@ -2465,7 +2910,6 @@
       state.activePresetId = null;
       state.party = restored.party;
 
-      // 共有されたポケモン・持ち物が候補欄に無ければ自動で候補リストにも追加しておく
       restored.party.forEach(slot => {
         if (!slot) return;
         const existsPoke = state.candidatePokemon.some(p => p.name === slot.pokemon.name && p.id === slot.pokemon.id);
@@ -2480,7 +2924,6 @@
         }
       });
 
-      // URLハッシュを消去（リロード時に毎回上書きされるのを防ぐ）
       history.replaceState(null, '', window.location.pathname + window.location.search);
       return true;
     }
@@ -2525,47 +2968,84 @@
     function showLoadPresetModal() {
       const presets = state.presets;
 
-      if (presets.length === 0) {
-        openModal('📂 保存済みパーティー一覧', `
-          <div class="py-8 text-center space-y-2">
-            <p class="text-sm text-slate-300 font-bold">保存されているパーティーはまだありません。</p>
-            <p class="text-xs text-slate-400">左上の入力欄にパーティー名を入れて「💾 保存」を押すとここに一覧表示されます。</p>
-          </div>
-        `);
-        return;
-      }
+      const listHtml = presets.length === 0
+        ? `<div class="py-6 text-center space-y-1.5 bg-[#1b2327] rounded-xl border border-slate-700">
+             <p class="text-xs sm:text-sm text-slate-300 font-bold">保存されているパーティーはまだありません</p>
+             <p class="text-[11px] text-slate-400">左上の入力欄にパーティー名を入れて「💾 保存」を押すとここに一覧表示されます。</p>
+           </div>`
+        : presets.map(p => {
+            const isCurrent = p.id === state.activePresetId;
+            const spritesHtml = p.party.map(slot => slot
+              ? `<div class="relative w-10 h-10 bg-white rounded-lg border border-slate-300 flex items-center justify-center shrink-0" title="${slot.pokemon.name}${slot.item ? ' @ ' + slot.item.name : ''}">
+                   <img src="${getPokemonSpriteUrl(slot.pokemon)}" class="w-9 h-9 object-contain">
+                 </div>`
+              : `<div class="w-10 h-10 rounded-lg bg-slate-800/80 border border-dashed border-slate-600 shrink-0"></div>`
+            ).join('');
 
-      const listHtml = presets.map(p => {
-        const isCurrent = p.id === state.activePresetId;
-        const spritesHtml = p.party.map(slot => slot
-          ? `<div class="relative w-10 h-10 bg-white rounded-lg border border-slate-300 flex items-center justify-center shrink-0" title="${slot.pokemon.name}${slot.item ? ' @ ' + slot.item.name : ''}">
-               <img src="${getPokemonSpriteUrl(slot.pokemon)}" class="w-9 h-9 object-contain">
-             </div>`
-          : `<div class="w-10 h-10 rounded-lg bg-slate-800/80 border border-dashed border-slate-600 shrink-0"></div>`
-        ).join('');
-
-        return `
-          <div class="bg-[#1b2327] border ${isCurrent ? 'border-sky-400 ring-1 ring-sky-400/50' : 'border-slate-600'} rounded-xl p-3 flex flex-col gap-2.5 transition">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-extrabold text-white truncate">${p.name}</span>
-                  ${isCurrent ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">選択中</span>' : ''}
+            return `
+              <div class="bg-[#1b2327] border ${isCurrent ? 'border-sky-400 ring-1 ring-sky-400/50' : 'border-slate-600'} rounded-xl p-3 flex flex-col gap-2.5 transition">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-extrabold text-white truncate">${p.name}</span>
+                      ${isCurrent ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">選択中</span>' : ''}
+                    </div>
+                    <div class="text-[11px] text-slate-400">更新: ${p.updatedAt || p.createdAt || ''}</div>
+                  </div>
+                  <div class="flex gap-1.5 shrink-0">
+                    <button data-load-id="${p.id}" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition">読込</button>
+                    <button data-del-id="${p.id}" class="px-2.5 py-1.5 bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold rounded-lg transition">削除</button>
+                  </div>
                 </div>
-                <div class="text-[11px] text-slate-400">更新: ${p.updatedAt || p.createdAt || ''}</div>
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">${spritesHtml}</div>
               </div>
-              <div class="flex gap-1.5 shrink-0">
-                <button data-load-id="${p.id}" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition">読込</button>
-                <button data-del-id="${p.id}" class="px-2.5 py-1.5 bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold rounded-lg transition">削除</button>
-              </div>
-            </div>
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">${spritesHtml}</div>
-          </div>
-        `;
-      }).join('');
+            `;
+          }).join('');
 
-      openModal(`📂 保存済みパーティー一覧 (${presets.length}件)`, `
-        <div class="max-h-96 overflow-y-auto space-y-2.5 pr-1">${listHtml}</div>
+      openModal(`📂 保存済みパーティー一覧 (${presets.length}件) ＆ 引越し`, `
+        <div class="max-h-72 overflow-y-auto space-y-2.5 pr-1">${listHtml}</div>
+
+        <!-- PC⇔スマホ 丸ごとバックアップ・引越しセクション -->
+        <div class="pt-3 border-t border-slate-700 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-extrabold text-teal-300">📱⇄💻 PC・スマホ間の丸ごとデータ引越し / バックアップ</div>
+              <div class="text-[11px] text-slate-400">保存済みパーティー全件 ＋ ★お気に入り持ち物を一括で書き出し・復元できます</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-export-backup-copy" class="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold rounded-lg transition">
+                📋 全データコピー
+              </button>
+              <button type="button" id="btn-toggle-backup-restore" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-bold rounded-lg border border-slate-500 transition">
+                📥 復元する
+              </button>
+            </div>
+          </div>
+
+          <div id="backup-restore-panel" class="hidden bg-[#1b2327] border border-slate-600 rounded-xl p-2.5 space-y-2">
+            <textarea
+              id="backup-restore-textarea"
+              rows="3"
+              placeholder="別端末でコピーしたバックアップデータをここに貼り付け..."
+              class="w-full bg-[#13191c] border border-slate-600 rounded-lg p-2 text-[11px] text-slate-100 font-mono placeholder-slate-500 focus:outline-none focus:border-teal-400"
+            ></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-3 text-[11px] text-slate-300">
+                <label class="flex items-center gap-1 cursor-pointer">
+                  <input type="radio" name="backup-merge-mode" value="merge" checked class="accent-teal-500">
+                  <span>既存データに追加統合</span>
+                </label>
+                <label class="flex items-center gap-1 cursor-pointer">
+                  <input type="radio" name="backup-merge-mode" value="overwrite" class="accent-teal-500">
+                  <span>完全上書き</span>
+                </label>
+              </div>
+              <button type="button" id="btn-exec-backup-restore" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition">
+                データを復元
+              </button>
+            </div>
+          </div>
+        </div>
       `);
 
       document.querySelectorAll('[data-load-id]').forEach(btn => {
@@ -2588,6 +3068,67 @@
           showToast('保存済みパーティーを削除しました');
         });
       });
+
+      document.getElementById('btn-export-backup-copy').addEventListener('click', () => {
+        const backupObj = {
+          app: 'champions_party_builder',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          presets: state.presets,
+          favoriteItems: state.favoriteItems
+        };
+        const jsonStr = JSON.stringify(backupObj);
+        const tempInput = document.createElement('textarea');
+        tempInput.value = jsonStr;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        tempInput.remove();
+        showToast(`保存構築${state.presets.length}件・お気に入り${state.favoriteItems.length}件をコピーしました！`, 'success');
+      });
+
+      document.getElementById('btn-toggle-backup-restore').addEventListener('click', () => {
+        const panel = document.getElementById('backup-restore-panel');
+        panel.classList.toggle('hidden');
+      });
+
+      document.getElementById('btn-exec-backup-restore').addEventListener('click', () => {
+        const raw = document.getElementById('backup-restore-textarea').value.trim();
+        if (!raw) {
+          showToast('バックアップデータを貼り付けてください', 'warning');
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || parsed.app !== 'champions_party_builder' || !Array.isArray(parsed.presets)) {
+            showToast('バックアップデータの形式が正しくありません', 'error');
+            return;
+          }
+
+          const mode = document.querySelector('input[name="backup-merge-mode"]:checked')?.value || 'merge';
+          if (mode === 'overwrite') {
+            state.presets = parsed.presets;
+            state.favoriteItems = Array.isArray(parsed.favoriteItems) ? parsed.favoriteItems : [];
+            state.activePresetId = null;
+          } else {
+            const existingIds = new Set(state.presets.map(p => p.id));
+            const newPresets = parsed.presets.filter(p => !existingIds.has(p.id));
+            state.presets = [...newPresets, ...state.presets];
+            if (Array.isArray(parsed.favoriteItems)) {
+              const favSet = new Set([...state.favoriteItems, ...parsed.favoriteItems]);
+              state.favoriteItems = [...favSet];
+            }
+          }
+
+          savePresetsToStorage();
+          saveFavoriteItemsToStorage();
+          renderAll();
+          showLoadPresetModal();
+          showToast(`バックアップから${parsed.presets.length}件の構築を復元しました！`, 'success');
+        } catch (e) {
+          showToast('JSONの読み込みに失敗しました。文字列が途中で切れていないか確認してください', 'error');
+        }
+      });
     }
 
     /**
@@ -2603,6 +3144,21 @@
       if (loadedFromShare) {
         showToast(`共有された構築${state.partyName ? `「${state.partyName}」` : ''}を読み込みました！`, 'success');
       }
+
+      // ヘッダー高さに合わせてスマホドックのsticky位置を自動調整
+      const headerEl = document.getElementById('app-header');
+      const mobileDockEl = document.getElementById('mobile-sticky-dock');
+      const syncDockOffset = () => {
+        if (headerEl && mobileDockEl) {
+          mobileDockEl.style.top = `${headerEl.offsetHeight}px`;
+        }
+      };
+      syncDockOffset();
+      window.addEventListener('resize', syncDockOffset);
+
+      document.getElementById('btn-scroll-top-party').addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
 
       // パーティー名入力欄のリアルタイム反映
       const partyNameInput = document.getElementById('party-name-input');
@@ -2661,6 +3217,7 @@
         state.party = [null, null, null, null, null, null];
         state.partyName = '';
         state.activePresetId = null;
+        state.selectedSlotIndex = null;
         renderAll();
         showToast('パーティー6枠と名前をリセットしました');
       });
