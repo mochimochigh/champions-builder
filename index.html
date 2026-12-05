@@ -1,0 +1,2676 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>チャンピオンズ パーティー構築アプリ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #161d22;
+      color: #f1f5f9;
+      overscroll-behavior-y: contain;
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e262b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    /* ポインタードラッグ中の元要素 */
+    .drag-source-active {
+      opacity: 0.4;
+      transform: scale(0.96);
+    }
+
+    /* ドロップ先のハイライト */
+    .drop-highlight-pokemon {
+      border-color: #38bdf8 !important;
+      background-color: rgba(56, 189, 248, 0.18) !important;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45) !important;
+    }
+
+    .drop-highlight-item {
+      border-color: #fbbf24 !important;
+      background-color: rgba(251, 191, 36, 0.18) !important;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.45) !important;
+    }
+
+    /* 指・カーソルに追従するゴースト要素 */
+    #drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.06);
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45);
+      transition: transform 0.05s linear;
+    }
+
+    /* スプライト画像 */
+    .poke-sprite {
+      filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+      transition: transform 0.15s ease;
+      -webkit-user-drag: none;
+    }
+    .group:hover .poke-sprite {
+      transform: translateY(-2px) scale(1.06);
+    }
+
+    /* ドラッグ対象カードでのスマホ誤スクロール防止（長押し/ドラッグハンドル） */
+    .draggable-card {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ヘッダーバー -->
+  <header class="bg-[#1b242a] border-b border-slate-700/80 px-3 sm:px-5 py-3 shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5">
+        <!-- モンスターボール風SVGアイコン -->
+        <svg class="w-7 h-7 shrink-0" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5"/>
+          <path d="M12 2a10 10 0 0 1 10 10H2A10 10 0 0 1 12 2z" fill="#e11d48"/>
+          <path d="M2 12h20" stroke="#f8fafc" stroke-width="2"/>
+          <circle cx="12" cy="12" r="3" fill="#f8fafc" stroke="#1e293b" stroke-width="2"/>
+        </svg>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">チャンピオンズ パーティー構築</h1>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">373体 / 178種収録</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">PCマウス・スマホ指ドラッグ両対応 ／ チャンピオンズ全図鑑・特性・持ち物内蔵</p>
+        </div>
+      </div>
+
+      <!-- ツールバーボタン群 -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="btn-open-import" class="px-2.5 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold rounded-lg transition flex items-center gap-1.5 shadow-sm">
+          <span>📥</span>
+          <span>データ読込 <span class="hidden md:inline">(CSV / シート貼付)</span></span>
+        </button>
+        <button id="btn-load-preset" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold rounded-lg border border-indigo-400/50 transition flex items-center gap-1 shadow-sm">
+          <span>📂</span><span>保存一覧</span>
+          <span id="preset-count-badge" class="bg-black/30 text-indigo-100 text-[10px] px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+        <button id="btn-copy-party" class="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1">
+          <span>📋</span><span>出力</span>
+        </button>
+        <button id="btn-share-link" class="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-bold rounded-lg transition flex items-center gap-1 shadow-sm" title="現在のパーティー構成をURL化して共有">
+          <span>🔗</span><span>共有URL</span>
+        </button>
+        <button id="btn-clear-party" class="px-2.5 py-1.5 bg-rose-600/85 hover:bg-rose-600 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1">
+          <span>🗑️</span><span class="hidden sm:inline">リセット</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- トースト通知エリア -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- メインコンテンツ（左：2列×3行パーティー枠、右：上段 候補ポケモン / 下段 候補持ち物） -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 flex flex-col lg:flex-row gap-4 sm:gap-5">
+
+    <!-- 左側パネル：手持ちパーティー（2列 × 3行 = 6枠） -->
+    <section class="w-full lg:w-[390px] xl:w-[430px] shrink-0 flex flex-col">
+      <!-- パーティー名入力＆保存コントロール -->
+      <div class="bg-[#222d35] p-2.5 rounded-xl border border-slate-600/80 shadow mb-2.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="bg-sky-500/20 text-sky-300 border border-sky-500/40 px-2 py-0.5 rounded text-xs font-bold shrink-0">手持ち</span>
+            <span id="active-preset-indicator" class="text-[11px] text-slate-400 truncate">未保存の新規構築</span>
+          </div>
+          <span id="party-count-badge" class="text-xs font-bold text-slate-200 bg-slate-800/90 px-2.5 py-0.5 rounded-full border border-slate-600 shrink-0">0 / 6 匹</span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <input
+            type="text"
+            id="party-name-input"
+            placeholder="パーティー名を入力（例: スタン構築）"
+            class="flex-1 min-w-0 bg-[#1b2327] border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-bold text-white placeholder-slate-400 focus:outline-none focus:border-sky-400"
+          />
+          <button id="btn-save-party" type="button" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition shrink-0 flex items-center gap-1 shadow-sm" title="現在のパーティー名で保存（同名があれば上書き確認）">
+            <span>💾</span><span>保存</span>
+          </button>
+          <button id="btn-save-as-new" type="button" class="hidden px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-bold rounded-lg border border-slate-500 transition shrink-0" title="別名・別枠として新規保存">
+            +別名保存
+          </button>
+        </div>
+
+        <!-- クイック切替バー（保存済みパーティーがある場合に横スクロールで表示） -->
+        <div id="quick-preset-bar" class="hidden pt-1.5 border-t border-slate-700/80 flex items-center gap-1.5 overflow-x-auto text-xs">
+          <!-- JSで保存済みパーティーの切替チップを描画 -->
+        </div>
+      </div>
+
+      <!-- 2列 × 3行 グリッド枠 -->
+      <div id="party-grid" class="grid grid-cols-2 grid-rows-3 gap-2.5 bg-[#202b33] p-2.5 sm:p-3 rounded-xl border-2 border-sky-500/35 shadow-xl flex-1 min-h-[430px] sm:min-h-[480px]">
+        <!-- JSで6スロットを描画 -->
+      </div>
+
+      <!-- 共通弱点サマリー -->
+      <div class="mt-3 bg-[#222d35] p-3 rounded-xl border border-slate-600/80 shadow space-y-2.5">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-slate-300">📊 共通弱点チェック</span>
+            <span class="text-[11px] text-slate-400">2体以上弱点のタイプ</span>
+          </div>
+          <div id="weakness-summary" class="flex flex-wrap gap-1.5 text-xs text-slate-400">
+            ポケモンを配置すると弱点の一貫性が表示されます
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-700/80">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-slate-300">⚠️ 通ってしまうタイプ（受け先0体）</span>
+            <span class="text-[11px] text-slate-400">半減・無効が1体もいない</span>
+          </div>
+          <div id="unresisted-summary" class="flex flex-wrap gap-1.5 text-xs text-slate-400">
+            半減・無効で受けられないタイプが表示されます
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-700/80">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-slate-300">🛡️ 半減・無効で受けられるタイプ</span>
+            <span class="text-[11px] text-slate-400">無効 / 半減の人数</span>
+          </div>
+          <div id="resisted-summary" class="flex flex-wrap gap-1.5 text-xs text-slate-400">
+            無効・半減できるタイプと人数が表示されます
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側パネル：上下2段（上：候補ポケモン欄、下：候補持ち物欄） -->
+    <section class="flex-1 flex flex-col gap-4 min-w-0">
+
+      <!-- 右上パネル：候補ポケモン欄 -->
+      <div class="flex-1 flex flex-col bg-[#222d35] rounded-xl border-2 border-slate-600/80 p-3 sm:p-4 shadow-xl min-h-[320px]">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="text-sky-400 text-lg leading-none">⇩</span>
+            <h2 class="text-sm sm:text-base font-bold text-slate-100">候補ポケモン欄</h2>
+            <span id="candidate-poke-count" class="text-[11px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">373件</span>
+          </div>
+
+          <!-- 名前・タイプ検索ボックス -->
+          <div class="relative w-full sm:w-64">
+            <input
+              type="text"
+              id="pokemon-filter-input"
+              placeholder="名前・図鑑No・タイプ・特性で検索..."
+              class="w-full pl-3 pr-7 py-1.5 bg-[#1b2327] border border-slate-600 rounded-lg text-xs text-white placeholder-slate-400 focus:outline-none focus:border-sky-400"
+            />
+            <button id="btn-clear-poke-search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">&times;</button>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400 mb-2.5">
+          💡 カードをドラッグして左の6枠へ配置（タップ/クリックでも空き枠へ自動追加できます）
+        </p>
+
+        <!-- タイプクイックフィルター -->
+        <div id="type-filter-bar" class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2.5 border-b border-slate-700/80 text-xs">
+          <!-- JSでタイプボタンを生成 -->
+        </div>
+
+        <!-- 候補ポケモンカード一覧 -->
+        <div id="candidate-pokemon-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-2.5 overflow-y-auto max-h-[360px] pr-1">
+          <!-- JSで生成 -->
+        </div>
+      </div>
+
+      <!-- 右下パネル：候補持ち物欄 -->
+      <div class="flex flex-col bg-[#222d35] rounded-xl border-2 border-slate-600/80 p-3 sm:p-4 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-amber-400 text-lg leading-none">⇩</span>
+            <h2 class="text-sm sm:text-base font-bold text-slate-100">候補持ち物欄</h2>
+            <span id="candidate-item-count" class="text-[11px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">178件</span>
+          </div>
+
+          <!-- 持ち物検索ボックス -->
+          <div class="relative w-full sm:w-56">
+            <input
+              type="text"
+              id="item-filter-input"
+              placeholder="持ち物名で絞り込み..."
+              class="w-full pl-3 pr-7 py-1.5 bg-[#1b2327] border border-slate-600 rounded-lg text-xs text-white placeholder-slate-400 focus:outline-none focus:border-amber-400"
+            />
+            <button id="btn-clear-item-search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">&times;</button>
+          </div>
+        </div>
+
+        <!-- 持ち物カテゴリー絞り込みタブ -->
+        <div id="item-category-bar" class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 border-b border-slate-700/80 text-xs">
+          <!-- JSでカテゴリータブを生成 -->
+        </div>
+
+        <p class="text-[11px] text-slate-400 mb-2">
+          💡 持ち物をドラッグして左側のポケモン枠へ直接ドロップ（タップで空き持ち物枠に自動装備）
+        </p>
+
+        <!-- 候補持ち物グリッド -->
+        <div id="candidate-item-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2 overflow-y-auto max-h-[200px] pr-1">
+          <!-- JSで生成 -->
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- 汎用モーダル（データ読込・保存一覧・テキスト出力・共有URL用） -->
+  <div id="modal-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-[#232d32] border border-slate-500 rounded-2xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-3 text-slate-100">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+        <h3 id="modal-title" class="text-sm sm:text-base font-extrabold text-white">タイトル</h3>
+        <button id="btn-close-modal" type="button" class="text-slate-400 hover:text-white text-xl font-bold px-2 leading-none">&times;</button>
+      </div>
+      <div id="modal-body" class="space-y-3">
+        <!-- JSで内容を挿入 -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. タイプ定義・タイプ相性表・マスターデータ（全372体 / 全178種）
+     * =========================================================================
+     */
+    const TYPE_INFO = {
+      normal:   { ja: 'ノーマル',   color: '#94a3b8' },
+      fire:     { ja: 'ほのお',     color: '#f97316' },
+      water:    { ja: 'みず',       color: '#3b82f6' },
+      electric: { ja: 'でんき',     color: '#eab308' },
+      grass:    { ja: 'くさ',       color: '#22c55e' },
+      ice:      { ja: 'こおり',     color: '#06b6d4' },
+      fighting: { ja: 'かくとう',   color: '#dc2626' },
+      poison:   { ja: 'どく',       color: '#a855f7' },
+      ground:   { ja: 'じめん',     color: '#ca8a04' },
+      flying:   { ja: 'ひこう',     color: '#6366f1' },
+      psychic:  { ja: 'エスパー',   color: '#ec4899' },
+      bug:      { ja: 'むし',       color: '#84cc16' },
+      rock:     { ja: 'いわ',       color: '#a16207' },
+      ghost:    { ja: 'ゴースト',   color: '#7c3aed' },
+      dragon:   { ja: 'ドラゴン',   color: '#4f46e5' },
+      dark:     { ja: 'あく',       color: '#475569' },
+      steel:    { ja: 'はがね',     color: '#64748b' },
+      fairy:    { ja: 'フェアリー', color: '#f472b6' }
+    };
+
+    const TYPE_JA_TO_KEY = Object.fromEntries(
+      Object.entries(TYPE_INFO).map(([k, v]) => [v.ja, k])
+    );
+
+    function normalizeType(raw) {
+      if (!raw) return '';
+      const trimmed = String(raw).trim();
+      if (TYPE_INFO[trimmed]) return trimmed;
+      if (TYPE_JA_TO_KEY[trimmed]) return TYPE_JA_TO_KEY[trimmed];
+      return '';
+    }
+
+    // 攻撃側タイプ -> 防御側タイプ のダメージ倍率（等倍=1は省略）
+    const TYPE_CHART = {
+      normal:   { rock: 0.5, ghost: 0, steel: 0.5 },
+      fire:     { fire: 0.5, water: 0.5, grass: 2, ice: 2, bug: 2, rock: 0.5, dragon: 0.5, steel: 2 },
+      water:    { fire: 2, water: 0.5, grass: 0.5, ground: 2, rock: 2, dragon: 0.5 },
+      electric: { water: 2, electric: 0.5, grass: 0.5, ground: 0, flying: 2, dragon: 0.5 },
+      grass:    { fire: 0.5, water: 2, grass: 0.5, poison: 0.5, ground: 2, flying: 0.5, bug: 0.5, rock: 2, dragon: 0.5, steel: 0.5 },
+      ice:      { fire: 0.5, water: 0.5, grass: 2, ice: 0.5, ground: 2, flying: 2, dragon: 2, steel: 0.5 },
+      fighting: { normal: 2, ice: 2, poison: 0.5, flying: 0.5, psychic: 0.5, bug: 0.5, rock: 2, ghost: 0, dark: 2, steel: 2, fairy: 0.5 },
+      poison:   { grass: 2, poison: 0.5, ground: 0.5, rock: 0.5, ghost: 0.5, steel: 0, fairy: 2 },
+      ground:   { fire: 2, electric: 2, grass: 0.5, poison: 2, flying: 0, bug: 0.5, rock: 2, steel: 2 },
+      flying:   { electric: 0.5, grass: 2, fighting: 2, bug: 2, rock: 0.5, steel: 0.5 },
+      psychic:  { fighting: 2, poison: 2, psychic: 0.5, dark: 0, steel: 0.5 },
+      bug:      { fire: 0.5, grass: 2, fighting: 0.5, poison: 0.5, flying: 0.5, psychic: 2, ghost: 0.5, dark: 2, steel: 0.5, fairy: 0.5 },
+      rock:     { fire: 2, ice: 2, fighting: 0.5, ground: 0.5, flying: 2, bug: 2, steel: 0.5 },
+      ghost:    { normal: 0, psychic: 2, ghost: 2, dark: 0.5 },
+      dragon:   { dragon: 2, steel: 0.5, fairy: 0 },
+      dark:     { fighting: 0.5, psychic: 2, ghost: 2, dark: 0.5, fairy: 0.5 },
+      steel:    { fire: 0.5, water: 0.5, electric: 0.5, ice: 2, rock: 2, steel: 0.5, fairy: 2 },
+      fairy:    { fire: 0.5, fighting: 2, poison: 0.5, dragon: 2, dark: 2, steel: 0.5 }
+    };
+
+    // 防御面（タイプ無効・半減）に影響する特性マップ
+    const DEFENSIVE_ABILITY_EFFECTS = {
+      'ふゆう':       { ground: 0 },
+      'どしょく':     { ground: 0 },
+      'もらいび':     { fire: 0 },
+      'ちょすい':     { water: 0 },
+      'よびみず':     { water: 0 },
+      'かんそうはだ': { water: 0, fire: 1.25 },
+      'ちくでん':     { electric: 0 },
+      'ひらいしん':   { electric: 0 },
+      'でんきエンジン': { electric: 0 },
+      'そうしょく':   { grass: 0 },
+      'あついしぼう': { fire: 0.5, ice: 0.5 },
+      'たいねつ':     { fire: 0.5 },
+      'きよめのしお': { ghost: 0.5 },
+      'すいほう':     { fire: 0.5 },
+      'ふしぎなまもり': { wonderGuard: true }
+    };
+
+    // チャンピオンズ構築用元データ（全373体・M9_2 CSV完全一致）
+    const POKEMON_MASTER_RAW = [
+      {"id": 3, "name": "フシギバナ", "t1": "くさ", "t2": "どく", "a1": "しんりょく", "a2": "", "ha": "ようりょくそ"},
+      {"id": 10033, "name": "メガフシギバナ", "t1": "くさ", "t2": "どく", "a1": "あついしぼう", "a2": "", "ha": ""},
+      {"id": 6, "name": "リザードン", "t1": "ほのお", "t2": "ひこう", "a1": "もうか", "a2": "", "ha": "サンパワー"},
+      {"id": 10034, "name": "メガリザードンX", "t1": "ほのお", "t2": "ドラゴン", "a1": "かたいツメ", "a2": "", "ha": ""},
+      {"id": 10035, "name": "メガリザードンY", "t1": "ほのお", "t2": "ひこう", "a1": "ひでり", "a2": "", "ha": ""},
+      {"id": 9, "name": "カメックス", "t1": "みず", "t2": "", "a1": "げきりゅう", "a2": "", "ha": "あめうけざら"},
+      {"id": 10036, "name": "メガカメックス", "t1": "みず", "t2": "", "a1": "メガランチャー", "a2": "", "ha": ""},
+      {"id": 15, "name": "スピアー", "t1": "むし", "t2": "どく", "a1": "むしのしらせ", "a2": "", "ha": "スナイパー"},
+      {"id": 10090, "name": "メガスピアー", "t1": "むし", "t2": "どく", "a1": "てきおうりょく", "a2": "", "ha": ""},
+      {"id": 18, "name": "ピジョット", "t1": "ノーマル", "t2": "ひこう", "a1": "するどいめ", "a2": "ちどりあし", "ha": "はとむね"},
+      {"id": 10073, "name": "メガピジョット", "t1": "ノーマル", "t2": "ひこう", "a1": "ノーガード", "a2": "", "ha": ""},
+      {"id": 24, "name": "アーボック", "t1": "どく", "t2": "", "a1": "いかく", "a2": "だっぴ", "ha": "きんちょうかん"},
+      {"id": 25, "name": "ピカチュウ", "t1": "でんき", "t2": "", "a1": "せいでんき", "a2": "", "ha": "ひらいしん"},
+      {"id": 26, "name": "ライチュウ", "t1": "でんき", "t2": "", "a1": "せいでんき", "a2": "", "ha": "ひらいしん"},
+      {"id": 10100, "name": "ライチュウ(アローラ)", "t1": "でんき", "t2": "エスパー", "a1": "サーフテール", "a2": "", "ha": ""},
+      {"id": 26, "name": "メガライチュウX", "t1": "でんき", "t2": "", "a1": "ちからずく", "a2": "", "ha": ""},
+      {"id": 26, "name": "メガライチュウY", "t1": "でんき", "t2": "", "a1": "でんきにかえる", "a2": "", "ha": ""},
+      {"id": 36, "name": "ピクシー", "t1": "フェアリー", "t2": "", "a1": "メロメロボディ", "a2": "マジックガード", "ha": "てんねん"},
+      {"id": 36, "name": "メガピクシー", "t1": "フェアリー", "t2": "ひこう", "a1": "ミストメイカー", "a2": "", "ha": ""},
+      {"id": 38, "name": "キュウコン", "t1": "ほのお", "t2": "", "a1": "もらいび", "a2": "", "ha": "ひでり"},
+      {"id": 10104, "name": "キュウコン(アローラ)", "t1": "こおり", "t2": "フェアリー", "a1": "ゆきがくれ", "a2": "", "ha": "ゆきふらし"},
+      {"id": 40, "name": "プクリン", "t1": "ノーマル", "t2": "フェアリー", "a1": "メロメロボディ", "a2": "かちき", "ha": "おみとおし"},
+      {"id": 45, "name": "ラフレシア", "t1": "くさ", "t2": "どく", "a1": "ようりょくそ", "a2": "", "ha": "ほうし"},
+      {"id": 53, "name": "ペルシアン", "t1": "ノーマル", "t2": "", "a1": "じゅうなん", "a2": "テクニシャン", "ha": "きんちょうかん"},
+      {"id": 10108, "name": "ペルシアン(アローラ)", "t1": "あく", "t2": "", "a1": "ファーコート", "a2": "テクニシャン", "ha": "びびり"},
+      {"id": 59, "name": "ウインディ", "t1": "ほのお", "t2": "", "a1": "いかく", "a2": "もらいび", "ha": "せいぎのこころ"},
+      {"id": 10230, "name": "ウインディ(ヒスイ)", "t1": "ほのお", "t2": "いわ", "a1": "いかく", "a2": "もらいび", "ha": "いしあたま"},
+      {"id": 65, "name": "フーディン", "t1": "エスパー", "t2": "", "a1": "シンクロ", "a2": "せいしんりょく", "ha": "マジックガード"},
+      {"id": 10037, "name": "メガフーディン", "t1": "エスパー", "t2": "", "a1": "トレース", "a2": "", "ha": ""},
+      {"id": 68, "name": "カイリキー", "t1": "かくとう", "t2": "", "a1": "こんじょう", "a2": "ノーガード", "ha": "ふくつのこころ"},
+      {"id": 71, "name": "ウツボット", "t1": "くさ", "t2": "どく", "a1": "ようりょくそ", "a2": "", "ha": "くいしんぼう"},
+      {"id": 71, "name": "メガウツボット", "t1": "くさ", "t2": "どく", "a1": "ふしょく", "a2": "", "ha": ""},
+      {"id": 80, "name": "ヤドラン", "t1": "みず", "t2": "エスパー", "a1": "どんかん", "a2": "マイペース", "ha": "さいせいりょく"},
+      {"id": 10071, "name": "メガヤドラン", "t1": "みず", "t2": "エスパー", "a1": "シェルアーマー", "a2": "", "ha": ""},
+      {"id": 10165, "name": "ヤドラン(ガラル)", "t1": "どく", "t2": "エスパー", "a1": "クイックドロウ", "a2": "マイペース", "ha": "さいせいりょく"},
+      {"id": 83, "name": "カモネギ", "t1": "ノーマル", "t2": "ひこう", "a1": "するどいめ", "a2": "せいしんりょく", "ha": "まけんき"},
+      {"id": 94, "name": "ゲンガー", "t1": "ゴースト", "t2": "どく", "a1": "のろわれボディ", "a2": "", "ha": ""},
+      {"id": 10038, "name": "メガゲンガー", "t1": "ゴースト", "t2": "どく", "a1": "かげふみ", "a2": "", "ha": ""},
+      {"id": 115, "name": "ガルーラ", "t1": "ノーマル", "t2": "", "a1": "はやおき", "a2": "きもったま", "ha": "せいしんりょく"},
+      {"id": 10039, "name": "メガガルーラ", "t1": "ノーマル", "t2": "", "a1": "おやこあい", "a2": "", "ha": ""},
+      {"id": 121, "name": "スターミー", "t1": "みず", "t2": "エスパー", "a1": "はっこう", "a2": "しぜんかいふく", "ha": "アナライズ"},
+      {"id": 121, "name": "メガスターミー", "t1": "みず", "t2": "エスパー", "a1": "ちからもち", "a2": "", "ha": ""},
+      {"id": 122, "name": "バリヤード", "t1": "エスパー", "t2": "フェアリー", "a1": "ぼうおん", "a2": "フィルター", "ha": "テクニシャン"},
+      {"id": 127, "name": "カイロス", "t1": "むし", "t2": "", "a1": "かいりきバサミ", "a2": "かたやぶり", "ha": "じしんかじょう"},
+      {"id": 10040, "name": "メガカイロス", "t1": "むし", "t2": "ひこう", "a1": "スカイスキン", "a2": "", "ha": ""},
+      {"id": 128, "name": "ケンタロス", "t1": "ノーマル", "t2": "", "a1": "いかく", "a2": "いかりのつぼ", "ha": "ちからずく"},
+      {"id": 10250, "name": "ケンタロス(パルデア単)", "t1": "かくとう", "t2": "", "a1": "いかく", "a2": "いかりのつぼ", "ha": "はんすう"},
+      {"id": 10251, "name": "ケンタロス(パルデア炎)", "t1": "かくとう", "t2": "ほのお", "a1": "いかく", "a2": "いかりのつぼ", "ha": "はんすう"},
+      {"id": 10252, "name": "ケンタロス(パルデア水)", "t1": "かくとう", "t2": "みず", "a1": "いかく", "a2": "いかりのつぼ", "ha": "はんすう"},
+      {"id": 130, "name": "ギャラドス", "t1": "みず", "t2": "ひこう", "a1": "いかく", "a2": "", "ha": "じしんかじょう"},
+      {"id": 10041, "name": "メガギャラドス", "t1": "みず", "t2": "あく", "a1": "かたやぶり", "a2": "", "ha": ""},
+      {"id": 132, "name": "メタモン", "t1": "ノーマル", "t2": "", "a1": "じゅうなん", "a2": "", "ha": "かわりもの"},
+      {"id": 134, "name": "シャワーズ", "t1": "みず", "t2": "", "a1": "ちょすい", "a2": "", "ha": "うるおいボディ"},
+      {"id": 135, "name": "サンダース", "t1": "でんき", "t2": "", "a1": "ちくでん", "a2": "", "ha": "はやあし"},
+      {"id": 136, "name": "ブースター", "t1": "ほのお", "t2": "", "a1": "もらいび", "a2": "", "ha": "こんじょう"},
+      {"id": 142, "name": "プテラ", "t1": "いわ", "t2": "ひこう", "a1": "いしあたま", "a2": "プレッシャー", "ha": "きんちょうかん"},
+      {"id": 10042, "name": "メガプテラ", "t1": "いわ", "t2": "ひこう", "a1": "かたいツメ", "a2": "", "ha": ""},
+      {"id": 143, "name": "カビゴン", "t1": "ノーマル", "t2": "", "a1": "めんえき", "a2": "あついしぼう", "ha": "くいしんぼう"},
+      {"id": 149, "name": "カイリュー", "t1": "ドラゴン", "t2": "ひこう", "a1": "せいしんりょく", "a2": "", "ha": "マルチスケイル"},
+      {"id": 149, "name": "メガカイリュー", "t1": "ドラゴン", "t2": "ひこう", "a1": "マルチスケイル", "a2": "", "ha": ""},
+      {"id": 154, "name": "メガニウム", "t1": "くさ", "t2": "", "a1": "しんりょく", "a2": "", "ha": "リーフガード"},
+      {"id": 154, "name": "メガメガニウム", "t1": "くさ", "t2": "フェアリー", "a1": "フラワーベール", "a2": "", "ha": ""},
+      {"id": 157, "name": "バクフーン", "t1": "ほのお", "t2": "", "a1": "もうか", "a2": "", "ha": "もらいび"},
+      {"id": 10233, "name": "バクフーン(ヒスイ)", "t1": "ほのお", "t2": "ゴースト", "a1": "もうか", "a2": "", "ha": "おみとおし"},
+      {"id": 160, "name": "オーダイル", "t1": "みず", "t2": "", "a1": "げきりゅう", "a2": "", "ha": "ちからずく"},
+      {"id": 160, "name": "メガオーダイル", "t1": "みず", "t2": "ドラゴン", "a1": "りゅうのあぎと", "a2": "", "ha": ""},
+      {"id": 168, "name": "アリアドス", "t1": "むし", "t2": "どく", "a1": "むしのしらせ", "a2": "ふみん", "ha": "スナイパー"},
+      {"id": 181, "name": "デンリュウ", "t1": "でんき", "t2": "", "a1": "せいでんき", "a2": "", "ha": "プラス"},
+      {"id": 10045, "name": "メガデンリュウ", "t1": "でんき", "t2": "ドラゴン", "a1": "かたやぶり", "a2": "", "ha": ""},
+      {"id": 184, "name": "マリルリ", "t1": "みず", "t2": "フェアリー", "a1": "あついしぼう", "a2": "ちからもち", "ha": "そうしょく"},
+      {"id": 186, "name": "ニョロトノ", "t1": "みず", "t2": "", "a1": "ちょすい", "a2": "しめりけ", "ha": "あめふらし"},
+      {"id": 196, "name": "エーフィ", "t1": "エスパー", "t2": "", "a1": "シンクロ", "a2": "", "ha": "マジックミラー"},
+      {"id": 197, "name": "ブラッキー", "t1": "あく", "t2": "", "a1": "シンクロ", "a2": "", "ha": "せいしんりょく"},
+      {"id": 199, "name": "ヤドキング", "t1": "みず", "t2": "エスパー", "a1": "どんかん", "a2": "マイペース", "ha": "さいせいりょく"},
+      {"id": 10172, "name": "ヤドキング(ガラル)", "t1": "どく", "t2": "エスパー", "a1": "きみょうなくすり", "a2": "マイペース", "ha": "さいせいりょく"},
+      {"id": 205, "name": "フォレトス", "t1": "むし", "t2": "はがね", "a1": "がんじょう", "a2": "", "ha": "ぼうじん"},
+      {"id": 208, "name": "ハガネール", "t1": "はがね", "t2": "じめん", "a1": "いしあたま", "a2": "がんじょう", "ha": "ちからずく"},
+      {"id": 10072, "name": "メガハガネール", "t1": "はがね", "t2": "じめん", "a1": "すなのちから", "a2": "", "ha": ""},
+      {"id": 211, "name": "ハリーセン", "t1": "みず", "t2": "どく", "a1": "どくのトゲ", "a2": "すいすい", "ha": "いかく"},
+      {"id": 212, "name": "ハッサム", "t1": "むし", "t2": "はがね", "a1": "むしのしらせ", "a2": "テクニシャン", "ha": "ライトメタル"},
+      {"id": 10046, "name": "メガハッサム", "t1": "むし", "t2": "はがね", "a1": "テクニシャン", "a2": "", "ha": ""},
+      {"id": 214, "name": "ヘラクロス", "t1": "むし", "t2": "かくとう", "a1": "むしのしらせ", "a2": "こんじょう", "ha": "じしんかじょう"},
+      {"id": 10047, "name": "メガヘラクロス", "t1": "むし", "t2": "かくとう", "a1": "スキルリンク", "a2": "", "ha": ""},
+      {"id": 227, "name": "エアームド", "t1": "はがね", "t2": "ひこう", "a1": "するどいめ", "a2": "がんじょう", "ha": "くだけるよろい"},
+      {"id": 227, "name": "メガエアームド", "t1": "はがね", "t2": "ひこう", "a1": "いしあたま", "a2": "", "ha": ""},
+      {"id": 229, "name": "ヘルガー", "t1": "あく", "t2": "ほのお", "a1": "はやおき", "a2": "もらいび", "ha": "きんちょうかん"},
+      {"id": 10048, "name": "メガヘルガー", "t1": "あく", "t2": "ほのお", "a1": "サンパワー", "a2": "", "ha": ""},
+      {"id": 248, "name": "バンギラス", "t1": "いわ", "t2": "あく", "a1": "すなおこし", "a2": "", "ha": "きんちょうかん"},
+      {"id": 10049, "name": "メガバンギラス", "t1": "いわ", "t2": "あく", "a1": "すなおこし", "a2": "", "ha": ""},
+      {"id": 254, "name": "ジュカイン", "t1": "くさ", "t2": "", "a1": "しんりょく", "a2": "", "ha": "かるわざ"},
+      {"id": 10065, "name": "メガジュカイン", "t1": "くさ", "t2": "ドラゴン", "a1": "ひらいしん", "a2": "", "ha": ""},
+      {"id": 257, "name": "バシャーモ", "t1": "ほのお", "t2": "かくとう", "a1": "もうか", "a2": "", "ha": "かそく"},
+      {"id": 10050, "name": "メガバシャーモ", "t1": "ほのお", "t2": "かくとう", "a1": "かそく", "a2": "", "ha": ""},
+      {"id": 260, "name": "ラグラージ", "t1": "みず", "t2": "じめん", "a1": "げきりゅう", "a2": "", "ha": "しめりけ"},
+      {"id": 10064, "name": "メガラグラージ", "t1": "みず", "t2": "じめん", "a1": "すいすい", "a2": "", "ha": ""},
+      {"id": 279, "name": "ペリッパー", "t1": "みず", "t2": "ひこう", "a1": "するどいめ", "a2": "あめふらし", "ha": "あめうけざら"},
+      {"id": 282, "name": "サーナイト", "t1": "エスパー", "t2": "フェアリー", "a1": "シンクロ", "a2": "トレース", "ha": "テレパシー"},
+      {"id": 10051, "name": "メガサーナイト", "t1": "エスパー", "t2": "フェアリー", "a1": "フェアリースキン", "a2": "", "ha": ""},
+      {"id": 302, "name": "ヤミラミ", "t1": "あく", "t2": "ゴースト", "a1": "するどいめ", "a2": "あとだし", "ha": "いたずらごころ"},
+      {"id": 10066, "name": "メガヤミラミ", "t1": "あく", "t2": "ゴースト", "a1": "マジックミラー", "a2": "", "ha": ""},
+      {"id": 303, "name": "クチート", "t1": "はがね", "t2": "フェアリー", "a1": "かいりきバサミ", "a2": "いかく", "ha": "ちからずく"},
+      {"id": 10052, "name": "メガクチート", "t1": "はがね", "t2": "フェアリー", "a1": "ちからもち", "a2": "", "ha": ""},
+      {"id": 306, "name": "ボスゴドラ", "t1": "はがね", "t2": "いわ", "a1": "がんじょう", "a2": "いしあたま", "ha": "ヘヴィメタル"},
+      {"id": 10053, "name": "メガボスゴドラ", "t1": "はがね", "t2": "", "a1": "フィルター", "a2": "", "ha": ""},
+      {"id": 308, "name": "チャーレム", "t1": "かくとう", "t2": "エスパー", "a1": "ヨガパワー", "a2": "", "ha": "テレパシー"},
+      {"id": 10054, "name": "メガチャーレム", "t1": "かくとう", "t2": "エスパー", "a1": "ヨガパワー", "a2": "", "ha": ""},
+      {"id": 310, "name": "ライボルト", "t1": "でんき", "t2": "", "a1": "せいでんき", "a2": "ひらいしん", "ha": "マイナス"},
+      {"id": 10055, "name": "メガライボルト", "t1": "でんき", "t2": "", "a1": "いかく", "a2": "", "ha": ""},
+      {"id": 317, "name": "マルノーム", "t1": "どく", "t2": "", "a1": "ヘドロえき", "a2": "ねんちゃく", "ha": "くいしんぼう"},
+      {"id": 319, "name": "サメハダー", "t1": "みず", "t2": "あく", "a1": "さめはだ", "a2": "", "ha": "かそく"},
+      {"id": 10070, "name": "メガサメハダー", "t1": "みず", "t2": "あく", "a1": "がんじょうあご", "a2": "", "ha": ""},
+      {"id": 323, "name": "バクーダ", "t1": "ほのお", "t2": "じめん", "a1": "マグマのよろい", "a2": "ハードロック", "ha": "いかりのつぼ"},
+      {"id": 10087, "name": "メガバクーダ", "t1": "ほのお", "t2": "じめん", "a1": "ちからずく", "a2": "", "ha": ""},
+      {"id": 324, "name": "コータス", "t1": "ほのお", "t2": "", "a1": "しろいけむり", "a2": "ひでり", "ha": "シェルアーマー"},
+      {"id": 326, "name": "ブーピッグ", "t1": "エスパー", "t2": "", "a1": "あついしぼう", "a2": "マイペース", "ha": "くいしんぼう"},
+      {"id": 330, "name": "フライゴン", "t1": "じめん", "t2": "ドラゴン", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 334, "name": "チルタリス", "t1": "ドラゴン", "t2": "ひこう", "a1": "しぜんかいふく", "a2": "", "ha": "ノーてんき"},
+      {"id": 10067, "name": "メガチルタリス", "t1": "ドラゴン", "t2": "フェアリー", "a1": "フェアリースキン", "a2": "", "ha": ""},
+      {"id": 335, "name": "ザングース", "t1": "ノーマル", "t2": "", "a1": "めんえき", "a2": "", "ha": "どくぼうそう"},
+      {"id": 336, "name": "ハブネーク", "t1": "どく", "t2": "", "a1": "だっぴ", "a2": "", "ha": "すりぬけ"},
+      {"id": 350, "name": "ミロカロス", "t1": "みず", "t2": "", "a1": "ふしぎなうろこ", "a2": "かちき", "ha": "メロメロボディ"},
+      {"id": 351, "name": "ポワルン", "t1": "ノーマル", "t2": "", "a1": "てんきや", "a2": "", "ha": ""},
+      {"id": 352, "name": "カクレオン", "t1": "ノーマル", "t2": "", "a1": "へんしょく", "a2": "", "ha": "へんげんじざい"},
+      {"id": 354, "name": "ジュペッタ", "t1": "ゴースト", "t2": "", "a1": "ふみん", "a2": "おみとおし", "ha": "のろわれボディ"},
+      {"id": 10056, "name": "メガジュペッタ", "t1": "ゴースト", "t2": "", "a1": "いたずらごころ", "a2": "", "ha": ""},
+      {"id": 358, "name": "チリーン", "t1": "エスパー", "t2": "", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 358, "name": "メガチリーン", "t1": "エスパー", "t2": "はがね", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 359, "name": "アブソル", "t1": "あく", "t2": "", "a1": "プレッシャー", "a2": "きょううん", "ha": "せいぎのこころ"},
+      {"id": 10057, "name": "メガアブソル", "t1": "あく", "t2": "", "a1": "マジックミラー", "a2": "", "ha": ""},
+      {"id": 359, "name": "メガアブソルZ", "t1": "あく", "t2": "ゴースト", "a1": "きれあじ", "a2": "", "ha": ""},
+      {"id": 362, "name": "オニゴーリ", "t1": "こおり", "t2": "", "a1": "せいしんりょく", "a2": "アイスボディ", "ha": "ムラっけ"},
+      {"id": 10074, "name": "メガオニゴーリ", "t1": "こおり", "t2": "", "a1": "フリーズスキン", "a2": "", "ha": ""},
+      {"id": 373, "name": "ボーマンダ", "t1": "ドラゴン", "t2": "ひこう", "a1": "いかく", "a2": "", "ha": "じしんかじょう"},
+      {"id": 10089, "name": "メガボーマンダ", "t1": "ドラゴン", "t2": "ひこう", "a1": "スカイスキン", "a2": "", "ha": ""},
+      {"id": 376, "name": "メタグロス", "t1": "はがね", "t2": "エスパー", "a1": "クリアボディ", "a2": "", "ha": "ライトメタル"},
+      {"id": 10076, "name": "メガメタグロス", "t1": "はがね", "t2": "エスパー", "a1": "かたいツメ", "a2": "", "ha": ""},
+      {"id": 377, "name": "レジロック", "t1": "いわ", "t2": "", "a1": "クリアボディ", "a2": "", "ha": "がんじょう"},
+      {"id": 378, "name": "レジアイス", "t1": "こおり", "t2": "", "a1": "クリアボディ", "a2": "", "ha": "アイスボディ"},
+      {"id": 379, "name": "レジスチル", "t1": "はがね", "t2": "", "a1": "クリアボディ", "a2": "", "ha": "ライトメタル"},
+      {"id": 380, "name": "ラティアス", "t1": "ドラゴン", "t2": "エスパー", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 10062, "name": "メガラティアス", "t1": "ドラゴン", "t2": "エスパー", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 381, "name": "ラティオス", "t1": "ドラゴン", "t2": "エスパー", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 10063, "name": "メガラティオス", "t1": "ドラゴン", "t2": "エスパー", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 389, "name": "ドダイトス", "t1": "くさ", "t2": "じめん", "a1": "しんりょく", "a2": "", "ha": "シェルアーマー"},
+      {"id": 392, "name": "ゴウカザル", "t1": "ほのお", "t2": "かくとう", "a1": "もうか", "a2": "", "ha": "てつのこぶし"},
+      {"id": 395, "name": "エンペルト", "t1": "みず", "t2": "はがね", "a1": "げきりゅう", "a2": "", "ha": "かちき"},
+      {"id": 398, "name": "ムクホーク", "t1": "ノーマル", "t2": "ひこう", "a1": "いかく", "a2": "", "ha": "すてみ"},
+      {"id": 398, "name": "メガムクホーク", "t1": "かくとう", "t2": "ひこう", "a1": "かぜのり", "a2": "", "ha": ""},
+      {"id": 405, "name": "レントラー", "t1": "でんき", "t2": "", "a1": "とうそうしん", "a2": "いかく", "ha": "こんじょう"},
+      {"id": 407, "name": "ロズレイド", "t1": "くさ", "t2": "どく", "a1": "しぜんかいふく", "a2": "どくのトゲ", "ha": "テクニシャン"},
+      {"id": 409, "name": "ラムパルド", "t1": "いわ", "t2": "", "a1": "かたやぶり", "a2": "", "ha": "ちからずく"},
+      {"id": 411, "name": "トリデプス", "t1": "いわ", "t2": "はがね", "a1": "がんじょう", "a2": "", "ha": "ぼうおん"},
+      {"id": 428, "name": "ミミロップ", "t1": "ノーマル", "t2": "", "a1": "メロメロボディ", "a2": "ぶきよう", "ha": "じゅうなん"},
+      {"id": 10088, "name": "メガミミロップ", "t1": "ノーマル", "t2": "かくとう", "a1": "きもったま", "a2": "", "ha": ""},
+      {"id": 442, "name": "ミカルゲ", "t1": "ゴースト", "t2": "あく", "a1": "プレッシャー", "a2": "", "ha": "すりぬけ"},
+      {"id": 445, "name": "ガブリアス", "t1": "ドラゴン", "t2": "じめん", "a1": "すながくれ", "a2": "", "ha": "さめはだ"},
+      {"id": 10058, "name": "メガガブリアス", "t1": "ドラゴン", "t2": "じめん", "a1": "すなのちから", "a2": "", "ha": ""},
+      {"id": 445, "name": "メガガブリアスZ", "t1": "ドラゴン", "t2": "", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 448, "name": "ルカリオ", "t1": "かくとう", "t2": "はがね", "a1": "ふくつのこころ", "a2": "せいしんりょく", "ha": "せいぎのこころ"},
+      {"id": 10059, "name": "メガルカリオ", "t1": "かくとう", "t2": "はがね", "a1": "てきおうりょく", "a2": "", "ha": ""},
+      {"id": 448, "name": "メガルカリオZ", "t1": "かくとう", "t2": "はがね", "a1": "かちき", "a2": "", "ha": ""},
+      {"id": 450, "name": "カバルドン", "t1": "じめん", "t2": "", "a1": "すなおこし", "a2": "", "ha": "すなのちから"},
+      {"id": 454, "name": "ドクロッグ", "t1": "どく", "t2": "かくとう", "a1": "きけんよち", "a2": "かんそうはだ", "ha": "どくしゅ"},
+      {"id": 460, "name": "ユキノオー", "t1": "くさ", "t2": "こおり", "a1": "ゆきふらし", "a2": "", "ha": "ぼうおん"},
+      {"id": 10060, "name": "メガユキノオー", "t1": "くさ", "t2": "こおり", "a1": "ゆきふらし", "a2": "", "ha": ""},
+      {"id": 461, "name": "マニューラ", "t1": "あく", "t2": "こおり", "a1": "プレッシャー", "a2": "", "ha": "わるいてぐせ"},
+      {"id": 464, "name": "ドサイドン", "t1": "じめん", "t2": "いわ", "a1": "ひらいしん", "a2": "ハードロック", "ha": "すてみ"},
+      {"id": 470, "name": "リーフィア", "t1": "くさ", "t2": "", "a1": "リーフガード", "a2": "", "ha": "ようりょくそ"},
+      {"id": 471, "name": "グレイシア", "t1": "こおり", "t2": "", "a1": "ゆきがくれ", "a2": "", "ha": "アイスボディ"},
+      {"id": 472, "name": "グライオン", "t1": "じめん", "t2": "ひこう", "a1": "かいりきバサミ", "a2": "すながくれ", "ha": "ポイズンヒール"},
+      {"id": 473, "name": "マンムー", "t1": "こおり", "t2": "じめん", "a1": "どんかん", "a2": "ゆきがくれ", "ha": "あついしぼう"},
+      {"id": 474, "name": "ポリゴンZ", "t1": "ノーマル", "t2": "", "a1": "てきおうりょく", "a2": "ダウンロード", "ha": "アナライズ"},
+      {"id": 475, "name": "エルレイド", "t1": "エスパー", "t2": "かくとう", "a1": "ふくつのこころ", "a2": "きれあじ", "ha": "せいぎのこころ"},
+      {"id": 10068, "name": "メガエルレイド", "t1": "エスパー", "t2": "かくとう", "a1": "せいしんりょく", "a2": "", "ha": ""},
+      {"id": 478, "name": "ユキメノコ", "t1": "こおり", "t2": "ゴースト", "a1": "ゆきがくれ", "a2": "", "ha": "のろわれボディ"},
+      {"id": 478, "name": "メガユキメノコ", "t1": "こおり", "t2": "ゴースト", "a1": "ゆきふらし", "a2": "", "ha": ""},
+      {"id": 479, "name": "ロトム", "t1": "でんき", "t2": "ゴースト", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 10008, "name": "ヒートロトム", "t1": "でんき", "t2": "ほのお", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 10009, "name": "ウォッシュロトム", "t1": "でんき", "t2": "みず", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 10010, "name": "フロストロトム", "t1": "でんき", "t2": "こおり", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 10011, "name": "スピンロトム", "t1": "でんき", "t2": "ひこう", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 10012, "name": "カットロトム", "t1": "でんき", "t2": "くさ", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 485, "name": "ヒードラン", "t1": "ほのお", "t2": "はがね", "a1": "もらいび", "a2": "", "ha": "ほのおのからだ"},
+      {"id": 485, "name": "メガヒードラン", "t1": "ほのお", "t2": "はがね", "a1": "だいちのめぐみ", "a2": "", "ha": ""},
+      {"id": 486, "name": "レジギガス", "t1": "ノーマル", "t2": "", "a1": "スロースタート", "a2": "", "ha": ""},
+      {"id": 497, "name": "ジャローダ", "t1": "くさ", "t2": "", "a1": "しんりょく", "a2": "", "ha": "あまのじゃく"},
+      {"id": 500, "name": "エンブオー", "t1": "ほのお", "t2": "かくとう", "a1": "もうか", "a2": "", "ha": "すてみ"},
+      {"id": 500, "name": "メガエンブオー", "t1": "ほのお", "t2": "かくとう", "a1": "かたやぶり", "a2": "", "ha": ""},
+      {"id": 503, "name": "ダイケンキ", "t1": "みず", "t2": "", "a1": "げきりゅう", "a2": "", "ha": "シェルアーマー"},
+      {"id": 10236, "name": "ダイケンキ(ヒスイ)", "t1": "みず", "t2": "あく", "a1": "げきりゅう", "a2": "", "ha": "きれあじ"},
+      {"id": 505, "name": "ミルホッグ", "t1": "ノーマル", "t2": "", "a1": "はっこう", "a2": "するどいめ", "ha": "アナライズ"},
+      {"id": 510, "name": "レパルダス", "t1": "あく", "t2": "", "a1": "じゅうなん", "a2": "かるわざ", "ha": "いたずらごころ"},
+      {"id": 512, "name": "ヤナッキー", "t1": "くさ", "t2": "", "a1": "くいしんぼう", "a2": "", "ha": "しんりょく"},
+      {"id": 514, "name": "バオッキー", "t1": "ほのお", "t2": "", "a1": "くいしんぼう", "a2": "", "ha": "もうか"},
+      {"id": 516, "name": "ヒヤッキー", "t1": "みず", "t2": "", "a1": "くいしんぼう", "a2": "", "ha": "げきりゅう"},
+      {"id": 518, "name": "ムシャーナ", "t1": "エスパー", "t2": "", "a1": "よちむ", "a2": "シンクロ", "ha": "テレパシー"},
+      {"id": 530, "name": "ドリュウズ", "t1": "じめん", "t2": "はがね", "a1": "すなかき", "a2": "すなのちから", "ha": "かたやぶり"},
+      {"id": 530, "name": "メガドリュウズ", "t1": "じめん", "t2": "はがね", "a1": "ドリルスピン", "a2": "", "ha": ""},
+      {"id": 531, "name": "タブンネ", "t1": "ノーマル", "t2": "", "a1": "いやしのこころ", "a2": "さいせいりょく", "ha": "ぶきよう"},
+      {"id": 10069, "name": "メガタブンネ", "t1": "ノーマル", "t2": "フェアリー", "a1": "いやしのこころ", "a2": "", "ha": ""},
+      {"id": 534, "name": "ローブシン", "t1": "かくとう", "t2": "", "a1": "こんじょう", "a2": "ちからずく", "ha": "てつのこぶし"},
+      {"id": 545, "name": "ペンドラー", "t1": "むし", "t2": "どく", "a1": "どくのトゲ", "a2": "むしのしらせ", "ha": "かそく"},
+      {"id": 545, "name": "メガペンドラー", "t1": "むし", "t2": "どく", "a1": "ひとでなし", "a2": "", "ha": ""},
+      {"id": 547, "name": "エルフーン", "t1": "くさ", "t2": "フェアリー", "a1": "いたずらごころ", "a2": "すりぬけ", "ha": "ようりょくそ"},
+      {"id": 553, "name": "ワルビアル", "t1": "じめん", "t2": "あく", "a1": "いかく", "a2": "じしんかじょう", "ha": "いかりのつぼ"},
+      {"id": 560, "name": "ズルズキン", "t1": "あく", "t2": "かくとう", "a1": "だっぴ", "a2": "じしんかじょう", "ha": "いかく"},
+      {"id": 560, "name": "メガズルズキン", "t1": "あく", "t2": "かくとう", "a1": "だっぴ", "a2": "", "ha": ""},
+      {"id": 563, "name": "デスカーン", "t1": "ゴースト", "t2": "", "a1": "ミイラ", "a2": "", "ha": ""},
+      {"id": 569, "name": "ダストダス", "t1": "どく", "t2": "", "a1": "あくしゅう", "a2": "くだけるよろい", "ha": "ゆうばく"},
+      {"id": 571, "name": "ゾロアーク", "t1": "あく", "t2": "", "a1": "イリュージョン", "a2": "", "ha": ""},
+      {"id": 10239, "name": "ゾロアーク(ヒスイ)", "t1": "ノーマル", "t2": "ゴースト", "a1": "イリュージョン", "a2": "", "ha": ""},
+      {"id": 579, "name": "ランクルス", "t1": "エスパー", "t2": "", "a1": "ぼうじん", "a2": "マジックガード", "ha": "さいせいりょく"},
+      {"id": 584, "name": "バイバニラ", "t1": "こおり", "t2": "", "a1": "アイスボディ", "a2": "ゆきふらし", "ha": "くだけるよろい"},
+      {"id": 587, "name": "エモンガ", "t1": "でんき", "t2": "ひこう", "a1": "せいでんき", "a2": "", "ha": "でんきエンジン"},
+      {"id": 604, "name": "シビルドン", "t1": "でんき", "t2": "", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 604, "name": "メガシビルドン", "t1": "でんき", "t2": "", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 609, "name": "シャンデラ", "t1": "ゴースト", "t2": "ほのお", "a1": "もらいび", "a2": "ほのおのからだ", "ha": "すりぬけ"},
+      {"id": 609, "name": "メガシャンデラ", "t1": "ゴースト", "t2": "ほのお", "a1": "かげふみ", "a2": "", "ha": ""},
+      {"id": 614, "name": "ツンベアー", "t1": "こおり", "t2": "", "a1": "ゆきがくれ", "a2": "ゆきかき", "ha": "すいすい"},
+      {"id": 615, "name": "フリージオ", "t1": "こおり", "t2": "", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 618, "name": "マッギョ", "t1": "じめん", "t2": "でんき", "a1": "せいでんき", "a2": "じゅうなん", "ha": "すながくれ"},
+      {"id": 10180, "name": "マッギョ(ガラル)", "t1": "じめん", "t2": "はがね", "a1": "ぎたい", "a2": "", "ha": ""},
+      {"id": 623, "name": "ゴルーグ", "t1": "じめん", "t2": "ゴースト", "a1": "てつのこぶし", "a2": "ぶきよう", "ha": "ノーガード"},
+      {"id": 623, "name": "メガゴルーグ", "t1": "じめん", "t2": "ゴースト", "a1": "ノーガード", "a2": "", "ha": ""},
+      {"id": 635, "name": "サザンドラ", "t1": "あく", "t2": "ドラゴン", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 637, "name": "ウルガモス", "t1": "むし", "t2": "ほのお", "a1": "ほのおのからだ", "a2": "", "ha": "むしのしらせ"},
+      {"id": 638, "name": "コバルオン", "t1": "はがね", "t2": "かくとう", "a1": "せいぎのこころ", "a2": "", "ha": ""},
+      {"id": 639, "name": "テラキオン", "t1": "いわ", "t2": "かくとう", "a1": "せいぎのこころ", "a2": "", "ha": ""},
+      {"id": 640, "name": "ビリジオン", "t1": "くさ", "t2": "かくとう", "a1": "せいぎのこころ", "a2": "", "ha": ""},
+      {"id": 652, "name": "ブリガロン", "t1": "くさ", "t2": "かくとう", "a1": "しんりょく", "a2": "", "ha": "ぼうだん"},
+      {"id": 652, "name": "メガブリガロン", "t1": "くさ", "t2": "かくとう", "a1": "ぼうだん", "a2": "", "ha": ""},
+      {"id": 655, "name": "マフォクシー", "t1": "ほのお", "t2": "エスパー", "a1": "もうか", "a2": "", "ha": "マジシャン"},
+      {"id": 655, "name": "メガマフォクシー", "t1": "ほのお", "t2": "エスパー", "a1": "ふゆう", "a2": "", "ha": ""},
+      {"id": 658, "name": "ゲッコウガ", "t1": "みず", "t2": "あく", "a1": "げきりゅう", "a2": "", "ha": "へんげんじざい"},
+      {"id": 658, "name": "ゲッコウガ(きずなへんげ)", "t1": "みず", "t2": "あく", "a1": "きずなへんげ", "a2": "", "ha": ""},
+      {"id": 658, "name": "メガゲッコウガ", "t1": "みず", "t2": "あく", "a1": "へんげんじざい", "a2": "", "ha": ""},
+      {"id": 660, "name": "ホルード", "t1": "ノーマル", "t2": "じめん", "a1": "ものひろい", "a2": "ほおぶくろ", "ha": "ちからもち"},
+      {"id": 663, "name": "ファイアロー", "t1": "ほのお", "t2": "ひこう", "a1": "ほのおのからだ", "a2": "", "ha": "はやてのつばさ"},
+      {"id": 666, "name": "ビビヨン", "t1": "むし", "t2": "ひこう", "a1": "りんぷん", "a2": "ふくがん", "ha": "フレンドガード"},
+      {"id": 668, "name": "カエンジシ", "t1": "ほのお", "t2": "ノーマル", "a1": "とうそうしん", "a2": "きんちょうかん", "ha": "じしんかじょう"},
+      {"id": 668, "name": "メガカエンジシ", "t1": "ほのお", "t2": "ノーマル", "a1": "とうそうしん", "a2": "", "ha": ""},
+      {"id": 670, "name": "フラエッテ(えいえん)", "t1": "フェアリー", "t2": "", "a1": "フラワーベール", "a2": "", "ha": ""},
+      {"id": 670, "name": "メガフラエッテ", "t1": "フェアリー", "t2": "", "a1": "フェアリーオーラ", "a2": "", "ha": ""},
+      {"id": 671, "name": "フラージェス", "t1": "フェアリー", "t2": "", "a1": "フラワーベール", "a2": "", "ha": "きょうせい"},
+      {"id": 673, "name": "ゴーゴート", "t1": "くさ", "t2": "", "a1": "そうしょく", "a2": "", "ha": "くさのけがわ"},
+      {"id": 675, "name": "ゴロンダ", "t1": "かくとう", "t2": "あく", "a1": "てつのこぶし", "a2": "かたやぶり", "ha": "きもったま"},
+      {"id": 676, "name": "トリミアン", "t1": "ノーマル", "t2": "", "a1": "ファーコート", "a2": "", "ha": ""},
+      {"id": 678, "name": "ニャオニクス♂", "t1": "エスパー", "t2": "", "a1": "するどいめ", "a2": "すりぬけ", "ha": "いたずらごころ"},
+      {"id": 10025, "name": "ニャオニクス♀", "t1": "エスパー", "t2": "", "a1": "するどいめ", "a2": "すりぬけ", "ha": "かちき"},
+      {"id": 678, "name": "メガニャオニクス♂", "t1": "エスパー", "t2": "", "a1": "サイコメイカー", "a2": "", "ha": ""},
+      {"id": 10025, "name": "メガニャオニクス♀", "t1": "エスパー", "t2": "", "a1": "サイコメイカー", "a2": "", "ha": ""},
+      {"id": 681, "name": "ギルガルド(シールド)", "t1": "はがね", "t2": "ゴースト", "a1": "バトルスイッチ", "a2": "", "ha": ""},
+      {"id": 10026, "name": "ギルガルド(ブレード)", "t1": "はがね", "t2": "ゴースト", "a1": "バトルスイッチ", "a2": "", "ha": ""},
+      {"id": 683, "name": "フレフワン", "t1": "フェアリー", "t2": "", "a1": "いやしのこころ", "a2": "", "ha": "アロマベール"},
+      {"id": 685, "name": "ペロリーム", "t1": "フェアリー", "t2": "", "a1": "スイートベール", "a2": "", "ha": "かるわざ"},
+      {"id": 687, "name": "カラマネロ", "t1": "あく", "t2": "エスパー", "a1": "あまのじゃく", "a2": "きゅうばん", "ha": "すりぬけ"},
+      {"id": 687, "name": "メガカラマネロ", "t1": "あく", "t2": "エスパー", "a1": "さいみんじゅつ", "a2": "", "ha": ""},
+      {"id": 689, "name": "ガメノデス", "t1": "いわ", "t2": "みず", "a1": "かたいツメ", "a2": "スナイパー", "ha": "わるいてぐせ"},
+      {"id": 689, "name": "メガガメノデス", "t1": "いわ", "t2": "かくとう", "a1": "かたいツメ", "a2": "", "ha": ""},
+      {"id": 691, "name": "ドラミドロ", "t1": "どく", "t2": "ドラゴン", "a1": "どくのトゲ", "a2": "どくしゅ", "ha": "てきおうりょく"},
+      {"id": 691, "name": "メガドラミドロ", "t1": "どく", "t2": "ドラゴン", "a1": "さいせいりょく", "a2": "", "ha": ""},
+      {"id": 693, "name": "ブロスター", "t1": "みず", "t2": "", "a1": "メガランチャー", "a2": "", "ha": ""},
+      {"id": 695, "name": "エレザード", "t1": "でんき", "t2": "ノーマル", "a1": "かんそうはだ", "a2": "すながくれ", "ha": "サンパワー"},
+      {"id": 697, "name": "ガチゴラス", "t1": "いわ", "t2": "ドラゴン", "a1": "がんじょうあご", "a2": "", "ha": "いしあたま"},
+      {"id": 699, "name": "アマルルガ", "t1": "いわ", "t2": "こおり", "a1": "フリーズスキン", "a2": "", "ha": "ゆきふらし"},
+      {"id": 700, "name": "ニンフィア", "t1": "フェアリー", "t2": "", "a1": "メロメロボディ", "a2": "", "ha": "フェアリースキン"},
+      {"id": 701, "name": "ルチャブル", "t1": "かくとう", "t2": "ひこう", "a1": "じゅうなん", "a2": "かるわざ", "ha": "かたやぶり"},
+      {"id": 701, "name": "メガルチャブル", "t1": "かくとう", "t2": "ひこう", "a1": "ふくつのこころ", "a2": "", "ha": ""},
+      {"id": 702, "name": "デデンネ", "t1": "でんき", "t2": "フェアリー", "a1": "ほおぶくろ", "a2": "ものひろい", "ha": "プラス"},
+      {"id": 706, "name": "ヌメルゴン", "t1": "ドラゴン", "t2": "", "a1": "そうしょく", "a2": "うるおいボディ", "ha": "ぬめぬめ"},
+      {"id": 10242, "name": "ヌメルゴン(ヒスイ)", "t1": "はがね", "t2": "ドラゴン", "a1": "そうしょく", "a2": "シェルアーマー", "ha": "ぬめぬめ"},
+      {"id": 707, "name": "クレッフィ", "t1": "はがね", "t2": "フェアリー", "a1": "いたずらごころ", "a2": "", "ha": "マジシャン"},
+      {"id": 709, "name": "オーロット", "t1": "ゴースト", "t2": "くさ", "a1": "しぜんかいふく", "a2": "おみとおし", "ha": "しゅうかく"},
+      {"id": 711, "name": "パンプジン(普通)", "t1": "ゴースト", "t2": "くさ", "a1": "ものひろい", "a2": "おみとおし", "ha": "ふみん"},
+      {"id": 10027, "name": "パンプジン(小)", "t1": "ゴースト", "t2": "くさ", "a1": "ものひろい", "a2": "おみとおし", "ha": "ふみん"},
+      {"id": 10028, "name": "パンプジン(大)", "t1": "ゴースト", "t2": "くさ", "a1": "ものひろい", "a2": "おみとおし", "ha": "ふみん"},
+      {"id": 10029, "name": "パンプジン(特大)", "t1": "ゴースト", "t2": "くさ", "a1": "ものひろい", "a2": "おみとおし", "ha": "ふみん"},
+      {"id": 713, "name": "クレベース", "t1": "こおり", "t2": "", "a1": "マイペース", "a2": "アイスボディ", "ha": "がんじょう"},
+      {"id": 10243, "name": "クレベース(ヒスイ)", "t1": "こおり", "t2": "いわ", "a1": "がんじょうあご", "a2": "アイスボディ", "ha": "がんじょう"},
+      {"id": 715, "name": "オンバーン", "t1": "ひこう", "t2": "ドラゴン", "a1": "おみとおし", "a2": "すりぬけ", "ha": "テレパシー"},
+      {"id": 724, "name": "ジュナイパー", "t1": "くさ", "t2": "ゴースト", "a1": "しんりょく", "a2": "", "ha": "えんかく"},
+      {"id": 10244, "name": "ジュナイパー(ヒスイ)", "t1": "くさ", "t2": "かくとう", "a1": "しんりょく", "a2": "", "ha": "きもったま"},
+      {"id": 727, "name": "ガオガエン", "t1": "ほのお", "t2": "あく", "a1": "もうか", "a2": "", "ha": "いかく"},
+      {"id": 730, "name": "アシレーヌ", "t1": "みず", "t2": "フェアリー", "a1": "げきりゅう", "a2": "", "ha": "うるおいボイス"},
+      {"id": 733, "name": "ドデカバシ", "t1": "ノーマル", "t2": "ひこう", "a1": "するどいめ", "a2": "スキルリンク", "ha": "ちからずく"},
+      {"id": 740, "name": "ケケンカニ", "t1": "かくとう", "t2": "こおり", "a1": "かいりきバサミ", "a2": "てつのこぶし", "ha": "いかりのつぼ"},
+      {"id": 740, "name": "メガケケンカニ", "t1": "かくとう", "t2": "こおり", "a1": "てつのこぶし", "a2": "", "ha": ""},
+      {"id": 745, "name": "ルガルガン(まひる)", "t1": "いわ", "t2": "", "a1": "するどいめ", "a2": "すなかき", "ha": "ふくつのこころ"},
+      {"id": 10126, "name": "ルガルガン(まよなか)", "t1": "いわ", "t2": "", "a1": "するどいめ", "a2": "やるき", "ha": "ノーガード"},
+      {"id": 10152, "name": "ルガルガン(たそがれ)", "t1": "いわ", "t2": "", "a1": "かたいツメ", "a2": "", "ha": ""},
+      {"id": 748, "name": "ドヒドイデ", "t1": "どく", "t2": "みず", "a1": "ひとでなし", "a2": "じゅうなん", "ha": "さいせいりょく"},
+      {"id": 750, "name": "バンバドロ", "t1": "じめん", "t2": "", "a1": "マイペース", "a2": "じきゅうりょく", "ha": "せいしんりょく"},
+      {"id": 752, "name": "オニシズクモ", "t1": "みず", "t2": "むし", "a1": "すいほう", "a2": "", "ha": "ちょすい"},
+      {"id": 758, "name": "エンニュート", "t1": "どく", "t2": "ほのお", "a1": "ふしょく", "a2": "", "ha": "どんかん"},
+      {"id": 763, "name": "アマージョ", "t1": "くさ", "t2": "", "a1": "リーフガード", "a2": "じょおうのいげん", "ha": "スイートベール"},
+      {"id": 765, "name": "ヤレユータン", "t1": "ノーマル", "t2": "エスパー", "a1": "せいしんりょく", "a2": "テレパシー", "ha": "きょうせい"},
+      {"id": 766, "name": "ナゲツケサル", "t1": "かくとう", "t2": "", "a1": "レシーバー", "a2": "", "ha": "まけんき"},
+      {"id": 768, "name": "グソクムシャ", "t1": "むし", "t2": "みず", "a1": "ききかいひ", "a2": "", "ha": ""},
+      {"id": 768, "name": "メガグソクムシャ", "t1": "むし", "t2": "はがね", "a1": "ききかいひ", "a2": "", "ha": ""},
+      {"id": 778, "name": "ミミッキュ", "t1": "ゴースト", "t2": "フェアリー", "a1": "ばけのかわ", "a2": "", "ha": ""},
+      {"id": 780, "name": "ジジーロン", "t1": "ノーマル", "t2": "ドラゴン", "a1": "ぎゃくじょう", "a2": "そうしょく", "ha": "ノーてんき"},
+      {"id": 780, "name": "メガジジーロン", "t1": "ノーマル", "t2": "ドラゴン", "a1": "ぎゃくじょう", "a2": "", "ha": ""},
+      {"id": 784, "name": "ジャラランガ", "t1": "ドラゴン", "t2": "かくとう", "a1": "ぼうだん", "a2": "ぼうおん", "ha": "防塵"},
+      {"id": 812, "name": "ゴリランダー", "t1": "くさ", "t2": "", "a1": "しんりょく", "a2": "", "ha": "グラスメイカー"},
+      {"id": 815, "name": "エースバーン", "t1": "ほのお", "t2": "", "a1": "もうか", "a2": "", "ha": "リベロ"},
+      {"id": 818, "name": "インテレオン", "t1": "みず", "t2": "", "a1": "げきりゅう", "a2": "", "ha": "スナイパー"},
+      {"id": 823, "name": "アーマーガア", "t1": "ひこう", "t2": "はがね", "a1": "プレッシャー", "a2": "きんちょうかん", "ha": "ミラーアーマー"},
+      {"id": 828, "name": "フォクスライ", "t1": "あく", "t2": "", "a1": "にげあし", "a2": "かるわざ", "ha": "はりこみ"},
+      {"id": 841, "name": "アップリュー", "t1": "くさ", "t2": "ドラゴン", "a1": "じゅくせい", "a2": "くいしんぼう", "ha": "はりきり"},
+      {"id": 842, "name": "タルップル", "t1": "くさ", "t2": "ドラゴン", "a1": "じゅくせい", "a2": "くいしんぼう", "ha": "あついしぼう"},
+      {"id": 844, "name": "サダイジャ", "t1": "じめん", "t2": "", "a1": "すなはき", "a2": "だっぴ", "ha": "すながくれ"},
+      {"id": 849, "name": "ストリンダー(ハイ)", "t1": "でんき", "t2": "どく", "a1": "パンクロック", "a2": "プラス", "ha": "テクニシャン"},
+      {"id": 10184, "name": "ストリンダー(ロー)", "t1": "でんき", "t2": "どく", "a1": "パンクロック", "a2": "マイナス", "ha": "テクニシャン"},
+      {"id": 853, "name": "オトスパス", "t1": "かくとう", "t2": "", "a1": "じゅうなん", "a2": "", "ha": "テクニシャン"},
+      {"id": 855, "name": "ポットデス", "t1": "ゴースト", "t2": "", "a1": "くだけるよろい", "a2": "", "ha": "のろわれボディ"},
+      {"id": 858, "name": "ブリムオン", "t1": "エスパー", "t2": "フェアリー", "a1": "いやしのこころ", "a2": "きけんよち", "ha": "マジックミラー"},
+      {"id": 861, "name": "オーロンゲ", "t1": "あく", "t2": "フェアリー", "a1": "いたずらごころ", "a2": "おみとおし", "ha": "わるいてぐせ"},
+      {"id": 863, "name": "ニャイキング", "t1": "はがね", "t2": "", "a1": "カブトアーマー", "a2": "かたいツメ", "ha": "はがねのせいしん"},
+      {"id": 865, "name": "ネギガナイト", "t1": "かくとう", "t2": "", "a1": "ふくつのこころ", "a2": "", "ha": "きもったま"},
+      {"id": 866, "name": "バリコオル", "t1": "こおり", "t2": "エスパー", "a1": "ちどりあし", "a2": "バリアフリー", "ha": "アイスボディ"},
+      {"id": 867, "name": "デスバーン", "t1": "じめん", "t2": "ゴースト", "a1": "さまようたましい", "a2": "", "ha": ""},
+      {"id": 869, "name": "マホイップ", "t1": "フェアリー", "t2": "", "a1": "スイートベール", "a2": "", "ha": "アロマベール"},
+      {"id": 870, "name": "タイレーツ", "t1": "かくとう", "t2": "", "a1": "カブトアーマー", "a2": "", "ha": "まけんき"},
+      {"id": 870, "name": "メガタイレーツ", "t1": "かくとう", "t2": "", "a1": "カブトアーマー", "a2": "", "ha": ""},
+      {"id": 871, "name": "バチンウニ", "t1": "でんき", "t2": "", "a1": "ひらいしん", "a2": "", "ha": "エレキメイカー"},
+      {"id": 876, "name": "イエッサン♂", "t1": "エスパー", "t2": "ノーマル", "a1": "せいしんりょく", "a2": "シンクロ", "ha": "サイコメイカー"},
+      {"id": 10186, "name": "イエッサン♀", "t1": "エスパー", "t2": "ノーマル", "a1": "マイペース", "a2": "シンクロ", "ha": "サイコメイカー"},
+      {"id": 877, "name": "モルペコ", "t1": "でんき", "t2": "あく", "a1": "はらぺこスイッチ", "a2": "", "ha": ""},
+      {"id": 887, "name": "ドラパルト", "t1": "ドラゴン", "t2": "ゴースト", "a1": "クリアボディ", "a2": "すりぬけ", "ha": "のろわれボディ"},
+      {"id": 894, "name": "レジエレキ", "t1": "でんき", "t2": "", "a1": "トランジスタ", "a2": "", "ha": ""},
+      {"id": 895, "name": "レジドラゴ", "t1": "ドラゴン", "t2": "", "a1": "りゅうのあぎと", "a2": "", "ha": ""},
+      {"id": 899, "name": "アヤシシ", "t1": "ノーマル", "t2": "エスパー", "a1": "いかく", "a2": "おみとおし", "ha": "そうしょく"},
+      {"id": 900, "name": "バサギリ", "t1": "むし", "t2": "いわ", "a1": "むしのしらせ", "a2": "ちからずく", "ha": "きれあじ"},
+      {"id": 902, "name": "イダイトウ♂", "t1": "みず", "t2": "ゴースト", "a1": "すいすい", "a2": "てきおうりょく", "ha": "かたやぶり"},
+      {"id": 10248, "name": "イダイトウ♀", "t1": "みず", "t2": "ゴースト", "a1": "すいすい", "a2": "てきおうりょく", "ha": "かたやぶり"},
+      {"id": 903, "name": "オオニューラ", "t1": "かくとう", "t2": "どく", "a1": "プレッシャー", "a2": "かるわざ", "ha": "どくしゅ"},
+      {"id": 904, "name": "ハリーマン", "t1": "あく", "t2": "どく", "a1": "どくのトゲ", "a2": "すいすい", "ha": "いかく"},
+      {"id": 908, "name": "マスカーニャ", "t1": "くさ", "t2": "あく", "a1": "しんりょく", "a2": "", "ha": "へんげんじざい"},
+      {"id": 911, "name": "ラウドボーン", "t1": "ほのお", "t2": "ゴースト", "a1": "もうか", "a2": "", "ha": "てんねん"},
+      {"id": 914, "name": "ウェーニバル", "t1": "みず", "t2": "かくとう", "a1": "げきりゅう", "a2": "", "ha": "じしんかじょう"},
+      {"id": 923, "name": "パーモット", "t1": "でんき", "t2": "かくとう", "a1": "しぜんかいふく", "a2": "ちくでん", "ha": "てつのこぶし"},
+      {"id": 925, "name": "イッカネズミ", "t1": "ノーマル", "t2": "", "a1": "フレンドガード", "a2": "ほおぶくろ", "ha": "テクニシャン"},
+      {"id": 930, "name": "オリーヴァ", "t1": "くさ", "t2": "ノーマル", "a1": "こぼれダネ", "a2": "", "ha": "しゅうかく"},
+      {"id": 931, "name": "イキリンコ", "t1": "ノーマル", "t2": "ひこう", "a1": "いかく", "a2": "はりきり", "ha": "こんじょう"},
+      {"id": 934, "name": "キョジオーン", "t1": "いわ", "t2": "", "a1": "きよめのしお", "a2": "がんじょう", "ha": "クリアボディ"},
+      {"id": 936, "name": "グレンアルマ", "t1": "ほのお", "t2": "エスパー", "a1": "もらいび", "a2": "", "ha": "くだけるよろい"},
+      {"id": 937, "name": "ソウブレイズ", "t1": "ほのお", "t2": "ゴースト", "a1": "もらいび", "a2": "", "ha": "くだけるよろい"},
+      {"id": 939, "name": "ハラバリー", "t1": "でんき", "t2": "", "a1": "でんきにかえる", "a2": "せいでんき", "ha": "しめりけ"},
+      {"id": 943, "name": "マフィティフ", "t1": "あく", "t2": "", "a1": "いかく", "a2": "ばんけん", "ha": "はりこみ"},
+      {"id": 945, "name": "タギングル", "t1": "どく", "t2": "ノーマル", "a1": "かるわざ", "a2": "どくしゅ", "ha": "いたずらごころ"},
+      {"id": 952, "name": "スコヴィラン", "t1": "くさ", "t2": "ほのお", "a1": "ようりょくそ", "a2": "ふみん", "ha": "ムラっけ"},
+      {"id": 952, "name": "メガスコヴィラン", "t1": "くさ", "t2": "ほのお", "a1": "からくちモード", "a2": "", "ha": ""},
+      {"id": 956, "name": "クエスパトラ", "t1": "エスパー", "t2": "", "a1": "びんじょう", "a2": "おみとおし", "ha": "かそく"},
+      {"id": 959, "name": "デカヌチャン", "t1": "フェアリー", "t2": "はがね", "a1": "かたやぶり", "a2": "マイペース", "ha": "わるいてぐせ"},
+      {"id": 964, "name": "イルカマン(ナイーブ)", "t1": "みず", "t2": "", "a1": "マイティチェンジ", "a2": "", "ha": ""},
+      {"id": 10256, "name": "イルカマン(マイティ)", "t1": "みず", "t2": "", "a1": "マイティチェンジ", "a2": "", "ha": ""},
+      {"id": 968, "name": "ミミズズ", "t1": "はがね", "t2": "", "a1": "どしょく", "a2": "", "ha": "すながくれ"},
+      {"id": 970, "name": "キラフロル", "t1": "いわ", "t2": "どく", "a1": "どくげしょう", "a2": "", "ha": "ふしょく"},
+      {"id": 970, "name": "メガキラフロル", "t1": "いわ", "t2": "どく", "a1": "ふしょく", "a2": "", "ha": ""},
+      {"id": 972, "name": "ハカドッグ", "t1": "ゴースト", "t2": "", "a1": "すなかき", "a2": "", "ha": "もふもふ"},
+      {"id": 973, "name": "カラミンゴ", "t1": "ひこう", "t2": "かくとう", "a1": "きもったま", "a2": "ちどりあし", "ha": "きょうえん"},
+      {"id": 977, "name": "ヘイラッシャ", "t1": "みず", "t2": "", "a1": "てんねん", "a2": "どんかん", "ha": "みずのベール"},
+      {"id": 978, "name": "シャリタツ", "t1": "ドラゴン", "t2": "みず", "a1": "しれいとう", "a2": "", "ha": "よびみず"},
+      {"id": 978, "name": "メガシャリタツ", "t1": "ドラゴン", "t2": "みず", "a1": "しれいとう", "a2": "", "ha": ""},
+      {"id": 979, "name": "コノヨザル", "t1": "かくとう", "t2": "ゴースト", "a1": "やるき", "a2": "せいしんりょく", "ha": "まけんき"},
+      {"id": 981, "name": "リキキリン", "t1": "ノーマル", "t2": "エスパー", "a1": "はんすう", "a2": "テイルアーマー", "ha": "そうしょく"},
+      {"id": 983, "name": "ドドゲザン", "t1": "あく", "t2": "はがね", "a1": "まけんき", "a2": "そうだいしょう", "ha": "プレッシャー"},
+      {"id": 998, "name": "セグレイブ", "t1": "ドラゴン", "t2": "こおり", "a1": "ねつこうかん", "a2": "", "ha": "アイスボディ"},
+      {"id": 998, "name": "メガセグレイブ", "t1": "ドラゴン", "t2": "こおり", "a1": "ねつこうかん", "a2": "", "ha": ""},
+      {"id": 1000, "name": "サーフゴー", "t1": "はがね", "t2": "ゴースト", "a1": "おうごんのからだ", "a2": "", "ha": ""},
+      {"id": 1013, "name": "ヤバソチャ", "t1": "くさ", "t2": "ゴースト", "a1": "おもてなし", "a2": "", "ha": "たいねつ"},
+      {"id": 1018, "name": "ブリジュラス", "t1": "はがね", "t2": "ドラゴン", "a1": "じきゅうりょく", "a2": "がんじょう", "ha": "すじがねいり"},
+      {"id": 1019, "name": "カミツオロチ", "t1": "くさ", "t2": "ドラゴン", "a1": "かんろなミツ", "a2": "さいせいりょく", "ha": "ねんちゃく"}
+    ];
+
+    function buildAbilitiesList(a1, a2, ha) {
+      const list = [];
+      [a1, a2, ha].forEach(ab => {
+        const cleaned = String(ab || '').trim();
+        if (cleaned && !list.includes(cleaned)) list.push(cleaned);
+      });
+      return list;
+    }
+
+    const INITIAL_POKEMON = POKEMON_MASTER_RAW.map(p => ({
+      id: p.id,
+      name: p.name,
+      types: [normalizeType(p.t1), normalizeType(p.t2)].filter(Boolean),
+      abilities: buildAbilitiesList(p.a1, p.a2, p.ha)
+    }));
+
+    // 持ち物名からPokeAPIスプライトスラッグを推測する辞書
+    const ITEM_SLUG_MAP = {
+      'こだわりハチマキ': 'choice-band',
+      'こだわりメガネ': 'choice-specs',
+      'こだわりスカーフ': 'choice-scarf',
+      'きあいのタスキ': 'focus-sash',
+      'たべのこし': 'leftovers',
+      'とつげきチョッキ': 'assault-vest',
+      'ゴツゴツメット': 'rocky-helmet',
+      'オボンのみ': 'sitrus-berry',
+      'いのちのたま': 'life-orb',
+      'おんみつマント': 'covert-cloak',
+      'あつぞこブーツ': 'heavy-duty-boots',
+      'ふうせん': 'air-balloon',
+      'ブーストエナジー': 'booster-energy',
+      'いかさまダイス': 'loaded-dice',
+      'しんかのきせき': 'eviolite',
+      'ラムのみ': 'lum-berry',
+      'カゴのみ': 'chesto-berry',
+      'じゃくてんほけん': 'weakness-policy',
+      'クリアチャーム': 'clear-amulet',
+      'ぼうじんゴーグル': 'safety-goggles',
+      'かえんだま': 'flame-orb',
+      'どくどくだま': 'toxic-orb',
+      'しろいハーブ': 'white-herb',
+      'メンタルハーブ': 'mental-herb',
+      'ものまねハーブ': 'mirror-herb',
+      'ひかりのねんど': 'light-clay',
+      'だっしゅつボタン': 'eject-button',
+      'だっしゅつパック': 'eject-pack',
+      'レッドカード': 'red-card',
+      'でんきだま': 'light-ball',
+      'ながねぎ': 'leek',
+      'アッキのみ': 'kee-berry',
+      'タラプのみ': 'maranga-berry',
+      'イバンのみ': 'custap-berry',
+      'カムラのみ': 'salac-berry',
+      'チイラのみ': 'liechi-berry',
+      'ヤタピのみ': 'petaya-berry',
+      'オッカのみ': 'occa-berry',
+      'イトケのみ': 'passho-berry',
+      'ソクノのみ': 'wacan-berry',
+      'リンドのみ': 'rindo-berry',
+      'ヤチェのみ': 'yache-berry',
+      'ヨプのみ': 'chople-berry',
+      'ビアーのみ': 'kebia-berry',
+      'シュカのみ': 'shuca-berry',
+      'バコウのみ': 'coba-berry',
+      'ウタンのみ': 'payapa-berry',
+      'タンガのみ': 'tanga-berry',
+      'ヨロギのみ': 'charti-berry',
+      'カシブのみ': 'kasib-berry',
+      'ハバンのみ': 'haban-berry',
+      'ナモのみ': 'colbur-berry',
+      'リリバのみ': 'babiri-berry',
+      'ホズのみ': 'chilan-berry',
+      'ロゼルのみ': 'roseli-berry'
+    };
+
+    // チャンピオンズ持ち物リストM9（全178種・CSV完全一致）
+    const ITEMS_MASTER_RAW = [
+      {"name": "あついいわ", "cat": "汎用"}, {"name": "いのちのたま", "cat": "火力・こだわり"},
+      {"name": "エレキシード", "cat": "汎用"}, {"name": "おうじゃのしるし", "cat": "汎用"},
+      {"name": "おおきなねっこ", "cat": "回復・耐久"}, {"name": "かいがらのすず", "cat": "回復・耐久"},
+      {"name": "かえんだま", "cat": "汎用"}, {"name": "かたいいし", "cat": "火力・こだわり"},
+      {"name": "きあいのタスキ", "cat": "回復・耐久"}, {"name": "きあいのハチマキ", "cat": "回復・耐久"},
+      {"name": "きせきのタネ", "cat": "火力・こだわり"}, {"name": "きれいなぬけがら", "cat": "汎用"},
+      {"name": "ぎんのこな", "cat": "火力・こだわり"}, {"name": "くろいてっきゅう", "cat": "汎用"},
+      {"name": "くろいメガネ", "cat": "火力・こだわり"}, {"name": "くろおび", "cat": "火力・こだわり"},
+      {"name": "グラスシード", "cat": "汎用"}, {"name": "グランドコート", "cat": "汎用"},
+      {"name": "こうかくレンズ", "cat": "汎用"}, {"name": "こだわりスカーフ", "cat": "火力・こだわり"},
+      {"name": "こだわりハチマキ", "cat": "火力・こだわり"}, {"name": "こだわりメガネ", "cat": "火力・こだわり"},
+      {"name": "ゴツゴツメット", "cat": "汎用"}, {"name": "サイコシード", "cat": "汎用"},
+      {"name": "さらさらいわ", "cat": "汎用"}, {"name": "しめったいわ", "cat": "汎用"},
+      {"name": "しめつけバンド", "cat": "汎用"}, {"name": "シルクのスカーフ", "cat": "火力・こだわり"},
+      {"name": "しろいハーブ", "cat": "汎用"}, {"name": "しんぴのしずく", "cat": "火力・こだわり"},
+      {"name": "じしゃく", "cat": "火力・こだわり"}, {"name": "じゃくてんほけん", "cat": "汎用"},
+      {"name": "するどいくちばし", "cat": "火力・こだわり"}, {"name": "せんせいのツメ", "cat": "汎用"},
+      {"name": "たつじんのおび", "cat": "火力・こだわり"}, {"name": "たべのこし", "cat": "回復・耐久"},
+      {"name": "だっしゅつボタン", "cat": "汎用"}, {"name": "ちからのハチマキ", "cat": "回復・耐久"},
+      {"name": "つめたいいわ", "cat": "汎用"}, {"name": "でんきだま", "cat": "専用"},
+      {"name": "とけないこおり", "cat": "火力・こだわり"}, {"name": "とつげきチョッキ", "cat": "回復・耐久"},
+      {"name": "どくどくだま", "cat": "汎用"}, {"name": "どくバリ", "cat": "火力・こだわり"},
+      {"name": "ながねぎ", "cat": "専用"}, {"name": "ノーマルジュエル", "cat": "火力・こだわり"},
+      {"name": "のろいのおふだ", "cat": "火力・こだわり"}, {"name": "ひかりのこな", "cat": "汎用"},
+      {"name": "ひかりのねんど", "cat": "汎用"}, {"name": "ビビリだま", "cat": "汎用"},
+      {"name": "ピントレンズ", "cat": "汎用"}, {"name": "ふうせん", "cat": "汎用"},
+      {"name": "フォーカスレンズ", "cat": "汎用"}, {"name": "まがったスプーン", "cat": "火力・こだわり"},
+      {"name": "ミストシード", "cat": "汎用"}, {"name": "メタルコート", "cat": "火力・こだわり"},
+      {"name": "メトロノーム", "cat": "汎用"}, {"name": "メンタルハーブ", "cat": "回復・耐久"},
+      {"name": "もくたん", "cat": "火力・こだわり"}, {"name": "ものしりメガネ", "cat": "火力・こだわり"},
+      {"name": "ものまねハーブ", "cat": "汎用"}, {"name": "やわらかいすな", "cat": "火力・こだわり"},
+      {"name": "ようせいのハネ", "cat": "火力・こだわり"}, {"name": "りゅうのキバ", "cat": "火力・こだわり"},
+      {"name": "レッドカード", "cat": "汎用"}, {"name": "イトケのみ", "cat": "半減きのみ"},
+      {"name": "ウタンのみ", "cat": "半減きのみ"}, {"name": "オッカのみ", "cat": "半減きのみ"},
+      {"name": "オボンのみ", "cat": "回復・耐久"}, {"name": "オレンのみ", "cat": "回復・耐久"},
+      {"name": "カゴのみ", "cat": "回復・耐久"}, {"name": "カシブのみ", "cat": "半減きのみ"},
+      {"name": "キーのみ", "cat": "回復・耐久"}, {"name": "クラボのみ", "cat": "回復・耐久"},
+      {"name": "シュカのみ", "cat": "半減きのみ"}, {"name": "ソクノのみ", "cat": "半減きのみ"},
+      {"name": "タンガのみ", "cat": "半減きのみ"}, {"name": "チーゴのみ", "cat": "回復・耐久"},
+      {"name": "ナナシのみ", "cat": "回復・耐久"}, {"name": "ナモのみ", "cat": "半減きのみ"},
+      {"name": "ハバンのみ", "cat": "半減きのみ"}, {"name": "バコウのみ", "cat": "半減きのみ"},
+      {"name": "ヒメリのみ", "cat": "回復・耐久"}, {"name": "ビアーのみ", "cat": "半減きのみ"},
+      {"name": "ホズのみ", "cat": "半減きのみ"}, {"name": "モモンのみ", "cat": "回復・耐久"},
+      {"name": "ヤチェのみ", "cat": "半減きのみ"}, {"name": "ヨプのみ", "cat": "半減きのみ"},
+      {"name": "ヨロギのみ", "cat": "半減きのみ"}, {"name": "ラムのみ", "cat": "回復・耐久"},
+      {"name": "リリバのみ", "cat": "半減きのみ"}, {"name": "リンドのみ", "cat": "半減きのみ"},
+      {"name": "ロゼルのみ", "cat": "半減きのみ"}, {"name": "アブソルナイト", "cat": "メガストーン"},
+      {"name": "アブソルナイトZ", "cat": "メガストーン"}, {"name": "ウツボットナイト", "cat": "メガストーン"},
+      {"name": "エアームドナイト", "cat": "メガストーン"}, {"name": "エルレイドナイト", "cat": "メガストーン"},
+      {"name": "エンブオナイト", "cat": "メガストーン"}, {"name": "オーダイルナイト", "cat": "メガストーン"},
+      {"name": "オニゴーリナイト", "cat": "メガストーン"}, {"name": "カイリュナイト", "cat": "メガストーン"},
+      {"name": "カイロスナイト", "cat": "メガストーン"}, {"name": "カエンジシナイト", "cat": "メガストーン"},
+      {"name": "カメックスナイト", "cat": "メガストーン"}, {"name": "カラマネナイト", "cat": "メガストーン"},
+      {"name": "ガブリアスナイト", "cat": "メガストーン"}, {"name": "ガブリアスナイトZ", "cat": "メガストーン"},
+      {"name": "ガメノデスナイト", "cat": "メガストーン"}, {"name": "ガルーラナイト", "cat": "メガストーン"},
+      {"name": "キラフロルナイト", "cat": "メガストーン"}, {"name": "ギャラドスナイト", "cat": "メガストーン"},
+      {"name": "クチートナイト", "cat": "メガストーン"}, {"name": "グソクムシャナイト", "cat": "メガストーン"},
+      {"name": "ケケンカニナイト", "cat": "メガストーン"}, {"name": "ゲッコウガナイト", "cat": "メガストーン"},
+      {"name": "ゲンガナイト", "cat": "メガストーン"}, {"name": "ゴルーグナイト", "cat": "メガストーン"},
+      {"name": "サーナイトナイト", "cat": "メガストーン"}, {"name": "サメハダナイト", "cat": "メガストーン"},
+      {"name": "シビルドナイト", "cat": "メガストーン"}, {"name": "シャリタツナイト", "cat": "メガストーン"},
+      {"name": "シャンデラナイト", "cat": "メガストーン"}, {"name": "ジジーロナイト", "cat": "メガストーン"},
+      {"name": "ジュカインナイト", "cat": "メガストーン"}, {"name": "ジュペッタナイト", "cat": "メガストーン"},
+      {"name": "スコヴィラナイト", "cat": "メガストーン"}, {"name": "スターミナイト", "cat": "メガストーン"},
+      {"name": "スピアナイト", "cat": "メガストーン"}, {"name": "ズルズキナイト", "cat": "メガストーン"},
+      {"name": "セグレイブナイト", "cat": "メガストーン"}, {"name": "タイレーツナイト", "cat": "メガストーン"},
+      {"name": "タブンネナイト", "cat": "メガストーン"}, {"name": "チャーレムナイト", "cat": "メガストーン"},
+      {"name": "チリーンナイト", "cat": "メガストーン"}, {"name": "チルタリスナイト", "cat": "メガストーン"},
+      {"name": "デンリュウナイト", "cat": "メガストーン"}, {"name": "ドラミドナイト", "cat": "メガストーン"},
+      {"name": "ドリュウズナイト", "cat": "メガストーン"}, {"name": "ニャオニクスナイト", "cat": "メガストーン"},
+      {"name": "ハガネールナイト", "cat": "メガストーン"}, {"name": "ハッサムナイト", "cat": "メガストーン"},
+      {"name": "バクーダナイト", "cat": "メガストーン"}, {"name": "バシャーモナイト", "cat": "メガストーン"},
+      {"name": "バンギラスナイト", "cat": "メガストーン"}, {"name": "ヒードラナイト", "cat": "メガストーン"},
+      {"name": "ピクシナイト", "cat": "メガストーン"}, {"name": "ピジョットナイト", "cat": "メガストーン"},
+      {"name": "フーディナイト", "cat": "メガストーン"}, {"name": "フシギバナイト", "cat": "メガストーン"},
+      {"name": "フラエッテナイト", "cat": "メガストーン"}, {"name": "ブリガロナイト", "cat": "メガストーン"},
+      {"name": "プテラナイト", "cat": "メガストーン"}, {"name": "ヘラクロスナイト", "cat": "メガストーン"},
+      {"name": "ヘルガナイト", "cat": "メガストーン"}, {"name": "ペンドラナイト", "cat": "メガストーン"},
+      {"name": "ボーマンダナイト", "cat": "メガストーン"}, {"name": "ボスゴドラナイト", "cat": "メガストーン"},
+      {"name": "マフォクシナイト", "cat": "メガストーン"}, {"name": "ミミロップナイト", "cat": "メガストーン"},
+      {"name": "ムクホークナイト", "cat": "メガストーン"}, {"name": "メガニウムナイト", "cat": "メガストーン"},
+      {"name": "メタグロスナイト", "cat": "メガストーン"}, {"name": "ヤドランナイト", "cat": "メガストーン"},
+      {"name": "ヤミラミナイト", "cat": "メガストーン"}, {"name": "ユキノオナイト", "cat": "メガストーン"},
+      {"name": "ユキメノコナイト", "cat": "メガストーン"}, {"name": "ライチュウナイトX", "cat": "メガストーン"},
+      {"name": "ライチュウナイトY", "cat": "メガストーン"}, {"name": "ライボルトナイト", "cat": "メガストーン"},
+      {"name": "ラグラージナイト", "cat": "メガストーン"}, {"name": "ラティアスナイト", "cat": "メガストーン"},
+      {"name": "ラティオスナイト", "cat": "メガストーン"}, {"name": "リザードナイトX", "cat": "メガストーン"},
+      {"name": "リザードナイトY", "cat": "メガストーン"}, {"name": "ルカリオナイト", "cat": "メガストーン"},
+      {"name": "ルカリオナイトZ", "cat": "メガストーン"}, {"name": "ルチャブルナイト", "cat": "メガストーン"}
+    ];
+
+    const INITIAL_ITEMS = ITEMS_MASTER_RAW.map((item, idx) => ({
+      id: `item-master-${idx + 1}`,
+      name: item.name,
+      category: item.cat || '汎用',
+      slug: ITEM_SLUG_MAP[item.name] || (item.cat === 'メガストーン' ? 'mega-bracelet' : null)
+    }));
+
+    /**
+     * =========================================================================
+     * 2. アプリケーション状態管理
+     * =========================================================================
+     */
+    const STORAGE_KEY_CURRENT = 'champions_party_current_v7';
+    const STORAGE_KEY_PRESETS = 'champions_party_presets_v3';
+
+    const state = {
+      partyName: '',
+      activePresetId: null,
+      party: [null, null, null, null, null, null],
+      candidatePokemon: [...INITIAL_POKEMON],
+      candidateItems: [...INITIAL_ITEMS],
+      filterPokeText: '',
+      filterPokeType: 'all',
+      filterItemText: '',
+      filterItemCategory: 'all',
+      presets: []
+    };
+
+    /**
+     * =========================================================================
+     * 3. ユーティリティ関数（画像URL・バッジ・ストレージ・トースト）
+     * =========================================================================
+     */
+    function getPokemonSpriteUrl(poke) {
+      const id = Number(poke?.id) || 0;
+      if (id <= 0) return 'https://placehold.co/96x96/e2e8f0/475569?text=?';
+      return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+    }
+
+    function getItemSpriteUrl(item) {
+      if (!item || !item.slug) return null;
+      return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${item.slug}.png`;
+    }
+
+    function getMegaBadgeHtml(name) {
+      if (!name) return '';
+      if (name === 'メガニウム' || name === 'メガヤンマ') return '';
+      if (name.startsWith('メガ')) {
+        if (name.endsWith('Z')) {
+          return `<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-xs">MEGA Z</span>`;
+        }
+        return `<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white shadow-xs">MEGA</span>`;
+      }
+      return '';
+    }
+
+    function renderTypeBadges(types) {
+      if (!Array.isArray(types) || types.length === 0) return '';
+      return types.map(t => {
+        const info = TYPE_INFO[t];
+        if (!info) return '';
+        return `<span class="text-[9px] font-bold px-1.5 py-0.2 rounded text-white leading-tight" style="background-color: ${info.color};">${info.ja}</span>`;
+      }).join('');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const colorClass =
+        type === 'success' ? 'bg-emerald-600 border-emerald-400 text-white' :
+        type === 'warning' ? 'bg-amber-600 border-amber-400 text-white' :
+        type === 'error' ? 'bg-rose-600 border-rose-400 text-white' :
+        'bg-slate-800 border-slate-500 text-slate-100';
+
+      el.className = `px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold shadow-lg transition-all duration-200 ${colorClass}`;
+      el.textContent = message;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 200);
+      }, 2400);
+    }
+
+    function saveCurrentState() {
+      try {
+        const payload = {
+          partyName: state.partyName,
+          activePresetId: state.activePresetId,
+          party: state.party,
+          candidatePokemon: state.candidatePokemon,
+          candidateItems: state.candidateItems
+        };
+        localStorage.setItem(STORAGE_KEY_CURRENT, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('保存エラー:', e);
+      }
+    }
+
+    function savePresetsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_PRESETS, JSON.stringify(state.presets));
+      } catch (e) {
+        console.warn('プリセット保存エラー:', e);
+      }
+    }
+
+    function loadCurrentState() {
+      try {
+        // 旧バージョンの保存データがあれば、組んでいたパーティー枠とパーティー名だけ引き継ぐ
+        const legacyRaw =
+          localStorage.getItem('champions_party_current_v6') ||
+          localStorage.getItem('champions_party_current_v5') ||
+          localStorage.getItem('champions_party_current_v4') ||
+          localStorage.getItem('champions_party_current_v3');
+        const raw = localStorage.getItem(STORAGE_KEY_CURRENT) || legacyRaw;
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (typeof data.partyName === 'string') state.partyName = data.partyName;
+          if (data.activePresetId !== undefined) state.activePresetId = data.activePresetId;
+          if (Array.isArray(data.party) && data.party.length === 6) {
+            state.party = data.party.map(slot => {
+              if (!slot) return null;
+              const masterMatch = INITIAL_POKEMON.find(m => m.name === slot.pokemon?.name && m.id === slot.pokemon?.id);
+              const abilities = Array.isArray(slot.pokemon?.abilities) && slot.pokemon.abilities.length > 0
+                ? slot.pokemon.abilities
+                : (masterMatch?.abilities || []);
+              return {
+                ...slot,
+                pokemon: { ...slot.pokemon, abilities },
+                ability: slot.ability || abilities[0] || ''
+              };
+            });
+          }
+          if (localStorage.getItem(STORAGE_KEY_CURRENT)) {
+            if (Array.isArray(data.candidatePokemon) && data.candidatePokemon.length > 0) state.candidatePokemon = data.candidatePokemon;
+            if (Array.isArray(data.candidateItems) && data.candidateItems.length > 0) state.candidateItems = data.candidateItems;
+          }
+        }
+
+        const rawPresets = localStorage.getItem(STORAGE_KEY_PRESETS);
+        if (rawPresets) {
+          const parsedPresets = JSON.parse(rawPresets);
+          if (Array.isArray(parsedPresets)) state.presets = parsedPresets;
+        }
+      } catch (e) {
+        console.warn('復元エラー:', e);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 4. PCマウス・スマホ指の両対応 ポインタードラッグ＆ドロップエンジン
+     * =========================================================================
+     */
+    const pointerDrag = {
+      active: false,
+      started: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      payload: null,      // { kind: 'pokemon' | 'item' | 'party-slot', data: ... }
+      sourceEl: null,
+      ghostEl: null,
+      currentHoverSlot: null,
+      onTapCallback: null
+    };
+
+    /**
+     * 任意の要素にドラッグ機能（PCマウス＋スマホタッチ）を付与する
+     */
+    function attachPointerDraggable(el, payloadFactory, onTap = null) {
+      el.classList.add('draggable-card');
+
+      el.addEventListener('pointerdown', (e) => {
+        // 削除ボタンや特性セレクトなどの操作は除外
+        if (e.target.closest('button, select, option')) return;
+        // マウス右クリックは除外
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+        pointerDrag.active = true;
+        pointerDrag.started = false;
+        pointerDrag.pointerId = e.pointerId;
+        pointerDrag.startX = e.clientX;
+        pointerDrag.startY = e.clientY;
+        pointerDrag.payload = payloadFactory();
+        pointerDrag.sourceEl = el;
+        pointerDrag.onTapCallback = onTap;
+
+        el.setPointerCapture(e.pointerId);
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!pointerDrag.active || e.pointerId !== pointerDrag.pointerId) return;
+
+        const dx = e.clientX - pointerDrag.startX;
+        const dy = e.clientY - pointerDrag.startY;
+
+        // 6px以上動いたらドラッグ開始とみなす（タップと区別）
+        if (!pointerDrag.started) {
+          if (Math.hypot(dx, dy) < 6) return;
+          pointerDrag.started = true;
+          pointerDrag.sourceEl.classList.add('drag-source-active');
+          createDragGhost(pointerDrag.payload, e.clientX, e.clientY);
+        }
+
+        // ゴースト位置を更新
+        if (pointerDrag.ghostEl) {
+          pointerDrag.ghostEl.style.left = `${e.clientX}px`;
+          pointerDrag.ghostEl.style.top = `${e.clientY}px`;
+        }
+
+        // カーソル/指の下にあるパーティースロットを検出
+        updateDropTargetHighlight(e.clientX, e.clientY);
+      });
+
+      const endHandler = (e) => {
+        if (!pointerDrag.active || e.pointerId !== pointerDrag.pointerId) return;
+
+        if (pointerDrag.started) {
+          // ドロップ確定処理
+          if (pointerDrag.currentHoverSlot !== null) {
+            executeDropOnSlot(pointerDrag.currentHoverSlot, pointerDrag.payload);
+          }
+        } else if (pointerDrag.onTapCallback) {
+          // 移動距離が小さい場合はタップ/クリックとして実行
+          pointerDrag.onTapCallback();
+        }
+
+        cleanupPointerDrag();
+      };
+
+      el.addEventListener('pointerup', endHandler);
+      el.addEventListener('pointercancel', () => cleanupPointerDrag());
+    }
+
+    // 指・カーソルに追従するゴーストカードを作成
+    function createDragGhost(payload, x, y) {
+      removeDragGhost();
+      const ghost = document.createElement('div');
+      ghost.id = 'drag-ghost';
+      ghost.style.left = `${x}px`;
+      ghost.style.top = `${y}px`;
+
+      if (payload.kind === 'pokemon' || payload.kind === 'party-slot') {
+        const poke = payload.kind === 'pokemon' ? payload.pokemon : payload.slot.pokemon;
+        ghost.className = 'bg-white text-slate-900 rounded-xl p-2 border-2 border-sky-400 flex flex-col items-center w-24';
+        ghost.innerHTML = `
+          <img src="${getPokemonSpriteUrl(poke)}" class="w-14 h-14 object-contain" onerror="this.style.display='none'">
+          <span class="text-xs font-extrabold truncate max-w-full">${poke.name}</span>
+        `;
+      } else if (payload.kind === 'item') {
+        const item = payload.item;
+        const imgUrl = getItemSpriteUrl(item);
+        ghost.className = 'bg-amber-50 text-amber-950 rounded-xl px-3 py-2 border-2 border-amber-400 flex items-center gap-1.5';
+        ghost.innerHTML = `
+          ${imgUrl ? `<img src="${imgUrl}" class="w-6 h-6 object-contain" onerror="this.style.display='none'">` : '<span>🎒</span>'}
+          <span class="text-xs font-extrabold whitespace-nowrap">${item.name}</span>
+        `;
+      }
+
+      document.body.appendChild(ghost);
+      pointerDrag.ghostEl = ghost;
+    }
+
+    function removeDragGhost() {
+      if (pointerDrag.ghostEl) {
+        pointerDrag.ghostEl.remove();
+        pointerDrag.ghostEl = null;
+      }
+    }
+
+    // ポインター座標の下にあるスロットをハイライト
+    function updateDropTargetHighlight(x, y) {
+      const elements = document.elementsFromPoint(x, y);
+      const slotEl = elements.find(el => el.dataset && el.dataset.slotIndex !== undefined);
+
+      // 一旦全スロットのハイライトを解除
+      document.querySelectorAll('[data-slot-index]').forEach(el => {
+        el.classList.remove('drop-highlight-pokemon', 'drop-highlight-item');
+      });
+
+      if (!slotEl) {
+        pointerDrag.currentHoverSlot = null;
+        return;
+      }
+
+      const idx = Number(slotEl.dataset.slotIndex);
+      pointerDrag.currentHoverSlot = idx;
+
+      if (pointerDrag.payload.kind === 'item') {
+        slotEl.classList.add('drop-highlight-item');
+      } else {
+        slotEl.classList.add('drop-highlight-pokemon');
+      }
+    }
+
+    function cleanupPointerDrag() {
+      if (pointerDrag.sourceEl) {
+        pointerDrag.sourceEl.classList.remove('drag-source-active');
+      }
+      document.querySelectorAll('[data-slot-index]').forEach(el => {
+        el.classList.remove('drop-highlight-pokemon', 'drop-highlight-item');
+      });
+      removeDragGhost();
+      pointerDrag.active = false;
+      pointerDrag.started = false;
+      pointerDrag.pointerId = null;
+      pointerDrag.payload = null;
+      pointerDrag.sourceEl = null;
+      pointerDrag.currentHoverSlot = null;
+      pointerDrag.onTapCallback = null;
+    }
+
+    // ドロップ時の状態更新
+    function executeDropOnSlot(targetIndex, payload) {
+      if (!payload) return;
+
+      if (payload.kind === 'pokemon') {
+        const keepItem = state.party[targetIndex]?.item || null;
+        const abilities = Array.isArray(payload.pokemon.abilities) ? payload.pokemon.abilities : [];
+        state.party[targetIndex] = {
+          pokemon: { ...payload.pokemon, abilities },
+          ability: abilities[0] || '',
+          item: keepItem
+        };
+        renderAll();
+        showToast(`スロット${targetIndex + 1} に ${payload.pokemon.name} を配置しました`, 'success');
+      } else if (payload.kind === 'party-slot') {
+        const fromIndex = payload.fromIndex;
+        if (fromIndex === targetIndex) return;
+        const temp = state.party[targetIndex];
+        state.party[targetIndex] = state.party[fromIndex];
+        state.party[fromIndex] = temp;
+        renderAll();
+      } else if (payload.kind === 'item') {
+        if (!state.party[targetIndex]) {
+          showToast('先にポケモンを枠へ配置してから持ち物をドロップしてください', 'warning');
+          return;
+        }
+        state.party[targetIndex].item = { ...payload.item };
+        renderAll();
+        showToast(`${state.party[targetIndex].pokemon.name} に ${payload.item.name} を装備しました`, 'success');
+      }
+    }
+
+    function assignPokemonToFirstEmptySlot(poke) {
+      const emptyIdx = state.party.findIndex(s => s === null);
+      if (emptyIdx === -1) {
+        showToast('パーティー6枠は満員です（ドラッグで上書きできます）', 'warning');
+        return;
+      }
+      const abilities = Array.isArray(poke.abilities) ? poke.abilities : [];
+      state.party[emptyIdx] = {
+        pokemon: { ...poke, abilities },
+        ability: abilities[0] || '',
+        item: null
+      };
+      renderAll();
+      showToast(`スロット${emptyIdx + 1} に ${poke.name} を追加しました`, 'success');
+    }
+
+    /**
+     * =========================================================================
+     * 5. 画面レンダリング処理
+     * =========================================================================
+     */
+    function renderPartyGrid() {
+      const grid = document.getElementById('party-grid');
+      grid.innerHTML = '';
+      let count = 0;
+
+      state.party.forEach((slot, index) => {
+        if (slot) count++;
+
+        const cell = document.createElement('div');
+        cell.dataset.slotIndex = index;
+        cell.className = `relative rounded-lg border-2 transition-colors duration-150 flex flex-col justify-between p-2 min-h-[140px] ${
+          slot
+            ? 'bg-white text-slate-900 border-slate-300 shadow-md group'
+            : 'bg-[#2b3943]/90 hover:bg-[#31414d] text-slate-300 border-dashed border-sky-400/35'
+        }`;
+
+        if (!slot) {
+          cell.innerHTML = `
+            <div class="flex items-center justify-between text-[11px] font-bold text-sky-300/75">
+              <span>SLOT ${index + 1}</span>
+            </div>
+            <div class="flex-1 flex flex-col items-center justify-center text-center opacity-75 pointer-events-none">
+              <span class="text-xl mb-0.5 text-sky-300/80">＋</span>
+              <span class="text-[10px]">ここにドロップ</span>
+            </div>
+            <div class="h-4"></div>
+          `;
+        } else {
+          // スロット間ドラッグによる入れ替え対応
+          attachPointerDraggable(cell, () => ({
+            kind: 'party-slot',
+            fromIndex: index,
+            slot: slot
+          }));
+
+          const poke = slot.pokemon;
+          const item = slot.item;
+          const spriteUrl = getPokemonSpriteUrl(poke);
+          const abilities = Array.isArray(poke.abilities) ? poke.abilities : [];
+          const selectedAbility = slot.ability || abilities[0] || '';
+          const abilityEffect = DEFENSIVE_ABILITY_EFFECTS[selectedAbility];
+
+          let abilityHtml = '';
+          if (abilities.length > 0) {
+            const badgeTag = abilityEffect
+              ? `<span class="shrink-0 text-[8px] px-1 rounded bg-emerald-600 text-white font-extrabold">耐性</span>`
+              : '';
+            if (abilities.length === 1) {
+              abilityHtml = `
+                <div class="mt-1 flex items-center justify-between bg-slate-100 border border-slate-200 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-slate-700 gap-1">
+                  <span class="truncate" title="特性: ${abilities[0]}">✨ ${abilities[0]}</span>
+                  ${badgeTag}
+                </div>
+              `;
+            } else {
+              const opts = abilities.map(ab =>
+                `<option value="${ab}" ${ab === selectedAbility ? 'selected' : ''}>${ab}</option>`
+              ).join('');
+              abilityHtml = `
+                <div class="mt-1 flex items-center bg-slate-100 border border-slate-300 rounded-md px-1 py-0.5 gap-1">
+                  <span class="text-[9px] shrink-0">✨</span>
+                  <select data-select-ability="${index}" class="min-w-0 flex-1 bg-transparent text-[10px] font-bold text-slate-800 focus:outline-none cursor-pointer">
+                    ${opts}
+                  </select>
+                  ${badgeTag}
+                </div>
+              `;
+            }
+          }
+
+          let itemHtml = '';
+          if (item) {
+            const itemImg = getItemSpriteUrl(item);
+            const isAirBalloon = item.name === 'ふうせん';
+            itemHtml = `
+              <div class="mt-1 flex items-center justify-between bg-amber-100 border border-amber-300 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-amber-950 gap-1">
+                <div class="flex items-center gap-1 min-w-0 flex-1">
+                  ${itemImg
+                    ? `<img src="${itemImg}" alt="${item.name}" class="w-4 h-4 object-contain shrink-0 pointer-events-none" onerror="this.style.display='none'">`
+                    : `<span class="shrink-0">🎒</span>`
+                  }
+                  <span class="leading-tight break-all line-clamp-1" title="${item.name}">${item.name}</span>
+                  ${isAirBalloon ? `<span class="shrink-0 text-[8px] px-1 rounded bg-sky-600 text-white font-extrabold">地面無効</span>` : ''}
+                </div>
+                <button type="button" data-remove-item="${index}" title="持ち物を外す" class="text-amber-800 hover:text-rose-600 font-extrabold px-0.5 rounded shrink-0">
+                  ×
+                </button>
+              </div>
+            `;
+          } else {
+            itemHtml = `
+              <div class="mt-1 flex items-center justify-center bg-slate-100 border border-dashed border-slate-300 rounded-md px-1.5 py-0.5 text-[10px] text-slate-400">
+                持ち物なし
+              </div>
+            `;
+          }
+
+          cell.innerHTML = `
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-white">No.${index + 1}</span>
+                ${getMegaBadgeHtml(poke.name)}
+              </div>
+              <button type="button" data-remove-poke="${index}" title="外す" class="text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full w-5 h-5 flex items-center justify-center text-sm font-bold">
+                &times;
+              </button>
+            </div>
+
+            <div class="flex flex-col items-center my-0.5 pointer-events-none">
+              <img
+                src="${spriteUrl}"
+                alt="${poke.name}"
+                class="w-14 h-14 sm:w-16 sm:h-16 object-contain poke-sprite"
+                onerror="this.src='https://placehold.co/96x96/e2e8f0/475569?text=No.${poke.id}'"
+              />
+              <div class="text-xs font-extrabold text-slate-900 truncate max-w-full text-center leading-tight">
+                ${poke.name}
+              </div>
+              <div class="flex items-center justify-center gap-1 mt-0.5 min-h-[16px]">
+                ${renderTypeBadges(poke.types)}
+              </div>
+            </div>
+
+            <div>
+              ${abilityHtml}
+              ${itemHtml}
+            </div>
+          `;
+        }
+
+        grid.appendChild(cell);
+      });
+
+      document.getElementById('party-count-badge').textContent = `${count} / 6 匹`;
+
+      // 特性変更イベント登録
+      grid.querySelectorAll('[data-select-ability]').forEach(sel => {
+        sel.addEventListener('change', (e) => {
+          e.stopPropagation();
+          const idx = Number(sel.dataset.selectAbility);
+          if (state.party[idx]) {
+            state.party[idx].ability = sel.value;
+            saveCurrentState();
+            renderPartyGrid();
+          }
+        });
+      });
+
+      // 外すボタンのイベント登録
+      grid.querySelectorAll('[data-remove-poke]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = Number(btn.dataset.removePoke);
+          const name = state.party[idx]?.pokemon?.name;
+          state.party[idx] = null;
+          renderAll();
+          showToast(`${name} をパーティーから外しました`);
+        });
+      });
+
+      grid.querySelectorAll('[data-remove-item]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = Number(btn.dataset.removeItem);
+          if (state.party[idx]) {
+            const itemName = state.party[idx].item?.name;
+            state.party[idx].item = null;
+            renderAll();
+            showToast(`${itemName} を外しました`);
+          }
+        });
+      });
+
+      renderWeaknessSummary();
+    }
+
+    function renderTypeFilterBar() {
+      const bar = document.getElementById('type-filter-bar');
+      const allActive = state.filterPokeType === 'all';
+      let html = `
+        <button data-type="all" class="px-2.5 py-1 rounded-full font-bold shrink-0 transition ${
+          allActive ? 'bg-sky-500 text-white' : 'bg-slate-700/80 text-slate-300 hover:bg-slate-600'
+        }">すべて</button>
+      `;
+
+      Object.entries(TYPE_INFO).forEach(([key, info]) => {
+        const active = state.filterPokeType === key;
+        html += `
+          <button data-type="${key}" class="px-2.5 py-1 rounded-full font-bold shrink-0 transition border ${
+            active ? 'ring-2 ring-white scale-105 text-white border-transparent' : 'opacity-85 hover:opacity-100 text-white border-black/20'
+          }" style="background-color: ${info.color};">
+            ${info.ja}
+          </button>
+        `;
+      });
+
+      bar.innerHTML = html;
+      bar.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filterPokeType = btn.dataset.type;
+          renderTypeFilterBar();
+          renderCandidatePokemonGrid();
+        });
+      });
+    }
+
+    function renderCandidatePokemonGrid() {
+      const grid = document.getElementById('candidate-pokemon-grid');
+      const keyword = state.filterPokeText.trim().toLowerCase();
+
+      const filtered = state.candidatePokemon.filter(p => {
+        const types = p.types || [];
+        const abilities = p.abilities || [];
+        const matchType = state.filterPokeType === 'all' || types.includes(state.filterPokeType);
+        const typeJa = types.map(t => TYPE_INFO[t]?.ja || '').join(' ');
+        const abilityText = abilities.join(' ').toLowerCase();
+        const matchText = !keyword ||
+          p.name.toLowerCase().includes(keyword) ||
+          String(p.id).includes(keyword) ||
+          typeJa.includes(keyword) ||
+          abilityText.includes(keyword);
+        return matchType && matchText;
+      });
+
+      document.getElementById('candidate-poke-count').textContent = `${filtered.length}件`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-8 text-center text-slate-400 text-xs sm:text-sm">
+            一致するポケモンがいません。「📥 データ読込」からスプレッドシートの表を取り込めます。
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = '';
+      filtered.forEach(poke => {
+        const card = document.createElement('div');
+        card.className = 'group relative bg-white hover:bg-sky-50 text-slate-900 rounded-lg p-2 border-2 border-slate-300 hover:border-sky-400 shadow-sm cursor-grab active:cursor-grabbing flex flex-col items-center justify-between transition';
+
+        attachPointerDraggable(
+          card,
+          () => ({ kind: 'pokemon', pokemon: poke }),
+          () => assignPokemonToFirstEmptySlot(poke)
+        );
+
+        card.innerHTML = `
+          <div class="w-full flex items-center justify-between gap-1 pointer-events-none min-h-[16px]">
+            <span class="text-[9px] font-bold text-slate-400">#${poke.id}</span>
+            ${getMegaBadgeHtml(poke.name)}
+          </div>
+          <img
+            src="${getPokemonSpriteUrl(poke)}"
+            alt="${poke.name}"
+            class="w-14 h-14 sm:w-18 sm:h-18 object-contain poke-sprite pointer-events-none"
+            loading="lazy"
+            onerror="this.src='https://placehold.co/96x96/e2e8f0/475569?text=No.${poke.id}'"
+          />
+          <div class="w-full text-center mt-1 pointer-events-none">
+            <div class="text-xs font-extrabold text-slate-900 truncate">${poke.name}</div>
+            <div class="flex items-center justify-center gap-0.5 mt-1 flex-wrap min-h-[16px]">
+              ${renderTypeBadges(poke.types)}
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderItemCategoryBar() {
+      const bar = document.getElementById('item-category-bar');
+      if (!bar) return;
+
+      const fixedOrder = ['火力・こだわり', '回復・耐久', 'メガストーン', '半減きのみ', '汎用', '専用'];
+      const presentCats = new Set(state.candidateItems.map(i => i.category || '汎用'));
+      const categories = [
+        ...fixedOrder.filter(c => presentCats.has(c)),
+        ...[...presentCats].filter(c => !fixedOrder.includes(c))
+      ];
+
+      const allActive = state.filterItemCategory === 'all';
+      let html = `
+        <button data-item-cat="all" class="px-2.5 py-1 rounded-full font-bold shrink-0 transition ${
+          allActive ? 'bg-amber-500 text-slate-950' : 'bg-slate-700/80 text-slate-300 hover:bg-slate-600'
+        }">すべて (${state.candidateItems.length})</button>
+      `;
+
+      categories.forEach(cat => {
+        const count = state.candidateItems.filter(i => (i.category || '汎用') === cat).length;
+        const active = state.filterItemCategory === cat;
+        html += `
+          <button data-item-cat="${cat}" class="px-2.5 py-1 rounded-full font-bold shrink-0 transition ${
+            active ? 'bg-amber-400 text-slate-950 ring-1 ring-white' : 'bg-slate-700/80 text-slate-200 hover:bg-slate-600'
+          }">${cat} <span class="opacity-75 text-[10px]">${count}</span></button>
+        `;
+      });
+
+      bar.innerHTML = html;
+      bar.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filterItemCategory = btn.dataset.itemCat;
+          renderItemCategoryBar();
+          renderCandidateItemGrid();
+        });
+      });
+    }
+
+    function equipItemToFirstAvailableSlot(item) {
+      const targetIdx = state.party.findIndex(s => s !== null && !s.item);
+      if (targetIdx === -1) {
+        const hasPokemon = state.party.some(s => s !== null);
+        if (!hasPokemon) {
+          showToast('先にポケモンを左の枠へ配置してください', 'warning');
+        } else {
+          showToast('空いている持ち物枠がありません（ドラッグで上書きできます）', 'info');
+        }
+        return;
+      }
+      state.party[targetIdx].item = { ...item };
+      renderAll();
+      showToast(`${state.party[targetIdx].pokemon.name} に ${item.name} を装備しました`, 'success');
+    }
+
+    function renderCandidateItemGrid() {
+      const grid = document.getElementById('candidate-item-grid');
+      const keyword = state.filterItemText.trim().toLowerCase();
+
+      const filtered = state.candidateItems.filter(item => {
+        const cat = item.category || '汎用';
+        const matchCat = state.filterItemCategory === 'all' || cat === state.filterItemCategory;
+        const matchText = !keyword || item.name.toLowerCase().includes(keyword) || cat.toLowerCase().includes(keyword);
+        return matchCat && matchText;
+      });
+
+      document.getElementById('candidate-item-count').textContent = `${filtered.length}件`;
+      grid.innerHTML = '';
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-4 text-center text-slate-400 text-xs">該当する持ち物がありません</div>`;
+        return;
+      }
+
+      filtered.forEach(item => {
+        const pill = document.createElement('div');
+        pill.className = 'bg-white hover:bg-amber-50 text-slate-900 rounded-lg px-2 py-1.5 border-2 border-slate-300 hover:border-amber-400 shadow-sm cursor-grab active:cursor-grabbing flex items-center gap-1.5 transition';
+
+        attachPointerDraggable(
+          pill,
+          () => ({ kind: 'item', item: item }),
+          () => equipItemToFirstAvailableSlot(item)
+        );
+
+        const imgUrl = getItemSpriteUrl(item);
+        const fallbackIcon = item.category === 'メガストーン' ? '💎' : item.category === '半減きのみ' ? '🍒' : '🎒';
+        pill.innerHTML = `
+          <div class="w-5 h-5 sm:w-6 sm:h-6 rounded bg-slate-100 flex items-center justify-center shrink-0 border border-slate-200 pointer-events-none">
+            ${imgUrl
+              ? `<img src="${imgUrl}" alt="${item.name}" class="w-4 h-4 sm:w-5 sm:h-5 object-contain" onerror="this.outerHTML='<span class=\\'text-[11px]\\'>${fallbackIcon}</span>'">`
+              : `<span class="text-[11px]">${fallbackIcon}</span>`
+            }
+          </div>
+          <div class="min-w-0 flex-1 pointer-events-none">
+            <div class="text-[10px] sm:text-[11px] font-bold text-slate-900 leading-tight break-words">${item.name}</div>
+            <div class="text-[8px] sm:text-[9px] text-slate-500 leading-none mt-0.5">${item.category || '汎用'}</div>
+          </div>
+        `;
+        grid.appendChild(pill);
+      });
+    }
+
+    function renderWeaknessSummary() {
+      const container = document.getElementById('weakness-summary');
+      const unresistedContainer = document.getElementById('unresisted-summary');
+      const resistedContainer = document.getElementById('resisted-summary');
+      const activeMembers = state.party.filter(s => s && s.pokemon.types && s.pokemon.types.length > 0);
+
+      if (activeMembers.length === 0) {
+        container.innerHTML = '<span class="text-slate-400">タイプ情報付きのポケモンを配置すると自動集計されます</span>';
+        if (unresistedContainer) {
+          unresistedContainer.innerHTML = '<span class="text-slate-400">半減・無効で受けられないタイプが表示されます</span>';
+        }
+        if (resistedContainer) {
+          resistedContainer.innerHTML = '<span class="text-slate-400">無効・半減できるタイプと人数が表示されます</span>';
+        }
+        return;
+      }
+
+      const weaknessCounts = {};
+      const immuneMembersMap = {};
+      const resistMembersMap = {};
+
+      Object.keys(TYPE_INFO).forEach(atkType => {
+        let weakCount = 0;
+        const immunes = [];
+        const resists = [];
+
+        activeMembers.forEach(slot => {
+          const pokeName = slot.pokemon.name;
+          const selectedAbility = slot.ability || slot.pokemon.abilities?.[0] || '';
+          const abilityFx = DEFENSIVE_ABILITY_EFFECTS[selectedAbility];
+
+          // 持ち物「ふうせん」装備時はじめんタイプを無効（0倍）として扱う
+          if (atkType === 'ground' && slot.item?.name === 'ふうせん') {
+            immunes.push(`${pokeName}(ふうせん)`);
+            return;
+          }
+
+          // 特性によるタイプ無効判定（ふゆう・もらいび・ちょすい・よびみず・ちくでん・ひらいしん・そうしょく・どしょく等）
+          if (abilityFx && abilityFx[atkType] === 0) {
+            immunes.push(`${pokeName}(${selectedAbility})`);
+            return;
+          }
+
+          let mult = 1;
+          slot.pokemon.types.forEach(defType => {
+            const eff = TYPE_CHART[atkType]?.[defType];
+            if (eff !== undefined) mult *= eff;
+          });
+
+          // 特性による半減・倍率補正（あついしぼう・たいねつ・きよめのしお・すいほう等）
+          if (abilityFx && abilityFx[atkType] !== undefined) {
+            mult *= abilityFx[atkType];
+          }
+
+          if (mult === 0) {
+            immunes.push(pokeName);
+          } else if (mult >= 2) {
+            weakCount++;
+          } else if (mult <= 0.5) {
+            resists.push(mult <= 0.25 ? `${pokeName}(1/4)` : pokeName);
+          }
+        });
+
+        if (weakCount >= 2) weaknessCounts[atkType] = weakCount;
+        immuneMembersMap[atkType] = immunes;
+        resistMembersMap[atkType] = resists;
+      });
+
+      const sorted = Object.entries(weaknessCounts).sort((a, b) => b[1] - a[1]);
+      if (sorted.length === 0) {
+        container.innerHTML = '<span class="text-emerald-400 font-medium">✨ 2匹以上に共通する弱点はありません</span>';
+      } else {
+        container.innerHTML = sorted.map(([typeKey, count]) => {
+          const info = TYPE_INFO[typeKey];
+          const ring = count >= 3 ? 'ring-2 ring-rose-500' : '';
+          return `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold text-white ${ring}" style="background-color: ${info.color};">
+              <span>${info.ja}</span>
+              <span class="bg-black/40 px-1 rounded">${count}体弱点</span>
+            </span>
+          `;
+        }).join('');
+      }
+
+      // 通ってしまうタイプ（無効0体 かつ 半減0体）
+      if (unresistedContainer) {
+        const unresistedTypes = Object.keys(TYPE_INFO).filter(
+          t => immuneMembersMap[t].length === 0 && resistMembersMap[t].length === 0
+        );
+
+        // 弱点2体以上かつ受け先0体（特に危険な一貫タイプ）を先頭に並べる
+        unresistedTypes.sort((a, b) => (weaknessCounts[b] || 0) - (weaknessCounts[a] || 0));
+
+        if (unresistedTypes.length === 0) {
+          unresistedContainer.innerHTML = '<span class="text-emerald-400 font-medium">✨ 全18タイプに無効または半減の引き先がいます</span>';
+        } else {
+          unresistedContainer.innerHTML = unresistedTypes.map(typeKey => {
+            const info = TYPE_INFO[typeKey];
+            const weakCnt = weaknessCounts[typeKey] || 0;
+            const isDanger = weakCnt >= 2;
+            return `
+              <span
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold text-white ${isDanger ? 'ring-2 ring-rose-500 shadow-sm' : 'opacity-90'}"
+                style="background-color: ${info.color};"
+                title="${isDanger ? `弱点${weakCnt}体＋無効・半減0体（非常に通りやすいタイプ）` : '無効・半減が0体（等倍以上で通るタイプ）'}"
+              >
+                <span>${info.ja}</span>
+                <span class="${isDanger ? 'bg-rose-600 text-white' : 'bg-black/40'} px-1 rounded">
+                  ${isDanger ? `危険! 弱点${weakCnt}` : '受け0'}
+                </span>
+              </span>
+            `;
+          }).join('');
+        }
+      }
+
+      // 無効・半減で受けられるタイプ一覧
+      if (resistedContainer) {
+        const coveredTypes = Object.keys(TYPE_INFO).filter(
+          t => immuneMembersMap[t].length > 0 || resistMembersMap[t].length > 0
+        );
+
+        // 無効持ちが多い順 → 半減持ちが多い順でソート
+        coveredTypes.sort((a, b) => {
+          const diffImm = immuneMembersMap[b].length - immuneMembersMap[a].length;
+          if (diffImm !== 0) return diffImm;
+          return resistMembersMap[b].length - resistMembersMap[a].length;
+        });
+
+        if (coveredTypes.length === 0) {
+          resistedContainer.innerHTML = '<span class="text-slate-400">無効・半減で受けられるタイプがまだありません</span>';
+        } else {
+          resistedContainer.innerHTML = coveredTypes.map(typeKey => {
+            const info = TYPE_INFO[typeKey];
+            const immList = immuneMembersMap[typeKey];
+            const resList = resistMembersMap[typeKey];
+
+            const parts = [];
+            if (immList.length > 0) parts.push(`無効${immList.length}`);
+            if (resList.length > 0) parts.push(`半減${resList.length}`);
+
+            const tooltipLines = [];
+            if (immList.length > 0) tooltipLines.push(`無効: ${immList.join(', ')}`);
+            if (resList.length > 0) tooltipLines.push(`半減: ${resList.join(', ')}`);
+
+            return `
+              <span
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold text-white cursor-help"
+                style="background-color: ${info.color};"
+                title="${tooltipLines.join(' / ')}"
+              >
+                <span>${info.ja}</span>
+                <span class="bg-black/45 px-1 rounded text-[10px] ${immList.length > 0 ? 'text-amber-200' : 'text-slate-100'}">
+                  ${parts.join('・')}
+                </span>
+              </span>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function renderAll() {
+      renderPresetControls();
+      renderPartyGrid();
+      renderCandidatePokemonGrid();
+      renderItemCategoryBar();
+      renderCandidateItemGrid();
+      saveCurrentState();
+    }
+
+    /**
+     * パーティー名入力欄・保存ボタン状態・クイック切替バーの描画
+     */
+    function renderPresetControls() {
+      const nameInput = document.getElementById('party-name-input');
+      if (document.activeElement !== nameInput) {
+        nameInput.value = state.partyName;
+      }
+
+      const countBadge = document.getElementById('preset-count-badge');
+      countBadge.textContent = `${state.presets.length}`;
+
+      const indicator = document.getElementById('active-preset-indicator');
+      const saveAsNewBtn = document.getElementById('btn-save-as-new');
+      const activePreset = state.presets.find(p => p.id === state.activePresetId);
+
+      if (activePreset) {
+        indicator.innerHTML = `<span class="text-emerald-400 font-bold">● 編集中:</span> ${activePreset.name}`;
+        saveAsNewBtn.classList.remove('hidden');
+      } else {
+        indicator.textContent = '未保存の構築';
+        saveAsNewBtn.classList.add('hidden');
+      }
+
+      const quickBar = document.getElementById('quick-preset-bar');
+      if (state.presets.length === 0) {
+        quickBar.classList.add('hidden');
+        quickBar.innerHTML = '';
+        return;
+      }
+
+      quickBar.classList.remove('hidden');
+      quickBar.innerHTML = state.presets.map(p => {
+        const isCurrent = p.id === state.activePresetId;
+        const memberCount = (p.party || []).filter(Boolean).length;
+        return `
+          <button
+            type="button"
+            data-quick-preset-id="${p.id}"
+            class="px-2 py-1 rounded-md font-bold shrink-0 transition flex items-center gap-1 border ${
+              isCurrent
+                ? 'bg-sky-500/25 border-sky-400 text-sky-200'
+                : 'bg-[#1b2327] border-slate-600/80 text-slate-300 hover:border-slate-400 hover:text-white'
+            }"
+          >
+            <span class="truncate max-w-[110px]">${p.name}</span>
+            <span class="text-[10px] opacity-70">(${memberCount})</span>
+          </button>
+        `;
+      }).join('');
+
+      quickBar.querySelectorAll('[data-quick-preset-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = Number(btn.dataset.quickPresetId);
+          applyPresetById(targetId);
+        });
+      });
+    }
+
+    function applyPresetById(presetId) {
+      const target = state.presets.find(x => x.id === presetId);
+      if (!target) return;
+      state.partyName = target.name;
+      state.activePresetId = target.id;
+      state.party = JSON.parse(JSON.stringify(target.party));
+      renderAll();
+      showToast(`「${target.name}」を読み込みました`, 'success');
+    }
+
+    function generateDefaultPartyName() {
+      const base = '構築案';
+      let num = state.presets.length + 1;
+      while (state.presets.some(p => p.name === `${base}${num}`)) {
+        num++;
+      }
+      return `${base}${num}`;
+    }
+
+    /**
+     * パーティー保存処理（新規保存・上書き保存・同名確認モーダル対応）
+     */
+    function handleSaveParty(forceNew = false) {
+      const inputEl = document.getElementById('party-name-input');
+      let name = inputEl.value.trim();
+      if (!name) {
+        name = generateDefaultPartyName();
+        inputEl.value = name;
+      }
+      state.partyName = name;
+
+      const nowStr = new Date().toLocaleString('ja-JP', {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      // 「+別名保存」の場合は強制的に新しいIDで保存
+      if (forceNew) {
+        const finalName = state.presets.some(p => p.name === name) ? `${name} (コピー)` : name;
+        const newPreset = {
+          id: Date.now(),
+          name: finalName,
+          updatedAt: nowStr,
+          party: JSON.parse(JSON.stringify(state.party))
+        };
+        state.presets.unshift(newPreset);
+        state.partyName = finalName;
+        state.activePresetId = newPreset.id;
+        savePresetsToStorage();
+        renderAll();
+        showToast(`「${finalName}」として新規保存しました`, 'success');
+        return;
+      }
+
+      // 編集中プリセットがあり、名前が一致している場合はそのまま上書き保存
+      const activePreset = state.presets.find(p => p.id === state.activePresetId);
+      if (activePreset && activePreset.name === name) {
+        activePreset.party = JSON.parse(JSON.stringify(state.party));
+        activePreset.updatedAt = nowStr;
+        savePresetsToStorage();
+        renderAll();
+        showToast(`「${name}」を上書き保存しました`, 'success');
+        return;
+      }
+
+      // 同じ名前の別プリセットが既に存在する場合は上書き／別名保存の選択モーダルを表示
+      const sameNamePreset = state.presets.find(p => p.name === name);
+      if (sameNamePreset) {
+        openModal('💾 同名のパーティーが既に存在します', `
+          <p class="text-xs sm:text-sm text-slate-300">
+            「<strong class="text-white">${name}</strong>」という名前の構築がすでに保存されています。どう保存しますか？
+          </p>
+          <div class="flex flex-wrap justify-end gap-2 pt-2">
+            <button id="btn-confirm-save-new" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-bold rounded-lg border border-slate-500 transition">
+              別枠として新規保存
+            </button>
+            <button id="btn-confirm-overwrite" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold rounded-lg transition">
+              上書き保存する
+            </button>
+          </div>
+        `);
+
+        document.getElementById('btn-confirm-overwrite').addEventListener('click', () => {
+          sameNamePreset.party = JSON.parse(JSON.stringify(state.party));
+          sameNamePreset.updatedAt = nowStr;
+          state.activePresetId = sameNamePreset.id;
+          savePresetsToStorage();
+          renderAll();
+          closeModal();
+          showToast(`「${name}」を上書き保存しました`, 'success');
+        });
+
+        document.getElementById('btn-confirm-save-new').addEventListener('click', () => {
+          closeModal();
+          handleSaveParty(true);
+        });
+        return;
+      }
+
+      // 完全に新しいパーティー名として保存
+      const newPreset = {
+        id: Date.now(),
+        name,
+        updatedAt: nowStr,
+        party: JSON.parse(JSON.stringify(state.party))
+      };
+      state.presets.unshift(newPreset);
+      state.activePresetId = newPreset.id;
+      savePresetsToStorage();
+      renderAll();
+      showToast(`「${name}」を保存しました`, 'success');
+    }
+
+    /**
+     * =========================================================================
+     * 6. スプレッドシート (TSV) / CSV 柔軟パーサー & データ読込モーダル
+     * =========================================================================
+     */
+
+    /**
+     * スプレッドシートからのコピペ(TSV)またはCSVテキストを解析してポケモン配列を返す
+     * 対応列: 全国図鑑(または図鑑No/id), 名前(またはポケモン名), タイプ1, タイプ2
+     * （特性1・特性2・夢特性・種族値などの余分な列が含まれていても自動で無視して取り込みます）
+     */
+    function parsePokemonTableText(rawText) {
+      const lines = rawText
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l.length > 0);
+
+      if (lines.length === 0) return [];
+
+      // 区切り文字を自動判定（タブが含まれていればTSV、なければカンマCSV）
+      const delimiter = lines[0].includes('\t') ? '\t' : ',';
+      const rows = lines.map(line => line.split(delimiter).map(cell => cell.replace(/^["']|["']$/g, '').trim()));
+
+      // ヘッダー行の検出
+      let startRow = 0;
+      let colMap = { id: 0, name: 1, type1: 2, type2: 3, a1: 4, a2: 5, ha: 6 };
+
+      const firstRow = rows[0];
+      const hasHeader = firstRow.some(cell =>
+        /図鑑|番号|no|id|名前|ポケモン|タイプ|特性/i.test(cell)
+      );
+
+      if (hasHeader) {
+        startRow = 1;
+        colMap = { id: -1, name: -1, type1: -1, type2: -1, a1: -1, a2: -1, ha: -1 };
+        firstRow.forEach((colName, idx) => {
+          if (/図鑑|番号|^no\.?$|^id$/i.test(colName)) colMap.id = idx;
+          else if (/名前|ポケモン/i.test(colName)) colMap.name = idx;
+          else if (/タイプ\s*1|type\s*1/i.test(colName)) colMap.type1 = idx;
+          else if (/タイプ\s*2|type\s*2/i.test(colName)) colMap.type2 = idx;
+          else if (/^タイプ$/i.test(colName) && colMap.type1 === -1) colMap.type1 = idx;
+          else if (/特性\s*1/i.test(colName)) colMap.a1 = idx;
+          else if (/特性\s*2/i.test(colName)) colMap.a2 = idx;
+          else if (/夢特性|隠れ特性/i.test(colName)) colMap.ha = idx;
+          else if (/^特性$/i.test(colName) && colMap.a1 === -1) colMap.a1 = idx;
+        });
+      } else {
+        // ヘッダーなしの場合、1列目が数値なら [図鑑, 名前, タイプ1, タイプ2, 特性1, 特性2, 夢特性] と推測
+        if (/^\d+$/.test(firstRow[0])) {
+          colMap = { id: 0, name: 1, type1: 2, type2: 3, a1: 4, a2: 5, ha: 6 };
+        } else if (firstRow[1] && /^\d+$/.test(firstRow[1])) {
+          colMap = { name: 0, id: 1, type1: 2, type2: 3, a1: 4, a2: 5, ha: 6 };
+        }
+      }
+
+      const parsedList = [];
+
+      for (let i = startRow; i < rows.length; i++) {
+        const r = rows[i];
+        const rawId = colMap.id >= 0 ? r[colMap.id] : '';
+        const rawName = colMap.name >= 0 ? r[colMap.name] : '';
+        const rawT1 = colMap.type1 >= 0 ? r[colMap.type1] : '';
+        const rawT2 = colMap.type2 >= 0 ? r[colMap.type2] : '';
+        const rawA1 = colMap.a1 >= 0 ? r[colMap.a1] : '';
+        const rawA2 = colMap.a2 >= 0 ? r[colMap.a2] : '';
+        const rawHA = colMap.ha >= 0 ? r[colMap.ha] : '';
+
+        // 図鑑番号から数字抽出（例: "0485" や "#485" -> 485）
+        const numMatch = String(rawId || '').match(/\d+/);
+        const dexId = numMatch ? parseInt(numMatch[0], 10) : null;
+        const name = rawName || (dexId ? `ポケモン#${dexId}` : '');
+
+        if (!dexId && !name) continue;
+
+        const types = [];
+        // 「ほのお/はがね」のように1セルにスラッシュ区切りで入っている場合にも対応
+        if (rawT1 && rawT1.includes('/')) {
+          rawT1.split('/').forEach(part => {
+            const nt = normalizeType(part);
+            if (nt && !types.includes(nt)) types.push(nt);
+          });
+        } else {
+          const t1 = normalizeType(rawT1);
+          const t2 = normalizeType(rawT2);
+          if (t1) types.push(t1);
+          if (t2 && !types.includes(t2)) types.push(t2);
+        }
+
+        parsedList.push({
+          id: dexId || 0,
+          name: name,
+          types: types,
+          abilities: buildAbilitiesList(rawA1, rawA2, rawHA)
+        });
+      }
+
+      return parsedList;
+    }
+
+    /**
+     * 持ち物リストの解析（名前,カテゴリー の2列CSV/TSV、または1行1アイテム対応）
+     */
+    function parseItemsText(rawText) {
+      const lines = rawText
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l.length > 0);
+
+      if (lines.length === 0) return [];
+
+      const delimiter = lines[0].includes('\t') ? '\t' : ',';
+      const parsed = [];
+      const seen = new Set();
+
+      lines.forEach((line, idx) => {
+        const cols = line.split(delimiter).map(c => c.replace(/^["']|["']$/g, '').trim());
+        const name = cols[0];
+        if (!name || /^(持ち物|アイテム|item|名前)$/i.test(name)) return;
+        if (seen.has(name)) return;
+        seen.add(name);
+
+        const category = cols[1] && !/^(カテゴリー|カテゴリ|category)$/i.test(cols[1]) ? cols[1] : '汎用';
+        parsed.push({
+          id: `custom-item-${Date.now()}-${idx}`,
+          name,
+          category,
+          slug: ITEM_SLUG_MAP[name] || (category === 'メガストーン' ? 'mega-bracelet' : null)
+        });
+      });
+
+      return parsed;
+    }
+
+    function openImportModal() {
+      const currentItemsText = ['名前,カテゴリー', ...state.candidateItems.map(i => `${i.name},${i.category || '汎用'}`)].join('\n');
+
+      openModal('📥 データ読込 (スプレッドシート貼付 / CSV)', `
+        <!-- タブ切り替え -->
+        <div class="flex border-b border-slate-700 gap-2">
+          <button id="tab-import-poke" class="px-3 py-2 text-xs sm:text-sm font-bold border-b-2 border-emerald-400 text-emerald-300">
+            1. 候補ポケモン読込
+          </button>
+          <button id="tab-import-item" class="px-3 py-2 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+            2. 候補持ち物編集・読込
+          </button>
+        </div>
+
+        <!-- パネル1: ポケモン読込 -->
+        <div id="panel-import-poke" class="space-y-3">
+          <div class="bg-[#1b2327] border border-slate-600/80 rounded-xl p-3 text-xs text-slate-300 space-y-1">
+            <div class="font-bold text-emerald-300">📋 Googleスプレッドシート・Excelからそのままコピペできます</div>
+            <p class="text-slate-400">
+              必須列：<code class="bg-slate-800 px-1.5 py-0.5 rounded text-slate-200">全国図鑑</code> <code class="bg-slate-800 px-1.5 py-0.5 rounded text-slate-200">名前</code>（<code class="bg-slate-800 px-1.5 py-0.5 rounded text-slate-200">タイプ1</code> <code class="bg-slate-800 px-1.5 py-0.5 rounded text-slate-200">タイプ2</code> <code class="bg-slate-800 px-1.5 py-0.5 rounded text-slate-200">特性1</code> <code class="bg-slate-800 px-1.5 py-0.5 rounded text-slate-200">特性2</code> <code class="bg-slate-800 px-1.5 py-0.5 rounded text-slate-200">夢特性</code> にも完全対応）
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <label class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-bold rounded-lg border border-slate-500 cursor-pointer transition">
+                📄 CSVファイルを選択
+                <input type="file" id="csv-file-input" accept=".csv,.tsv,.txt" class="hidden" />
+              </label>
+              <button type="button" id="btn-reset-master-poke" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold rounded-lg border border-slate-600 transition">
+                🔄 初期373体に戻す
+              </button>
+            </div>
+
+            <div class="flex items-center gap-3 text-xs text-slate-300">
+              <label class="flex items-center gap-1 cursor-pointer">
+                <input type="radio" name="poke-import-mode" value="replace" checked class="accent-emerald-500">
+                <span>現在の候補を入れ替え</span>
+              </label>
+              <label class="flex items-center gap-1 cursor-pointer">
+                <input type="radio" name="poke-import-mode" value="append" class="accent-emerald-500">
+                <span>末尾に追加</span>
+              </label>
+            </div>
+          </div>
+
+          <textarea
+            id="import-poke-textarea"
+            rows="7"
+            placeholder="ここにスプレッドシートの表を貼り付け（Ctrl+V / Cmd+V）&#10;例：&#10;全国図鑑	名前	タイプ1	タイプ2&#10;485	ヒードラン	ほのお	はがね&#10;445	ガブリアス	ドラゴン	じめん"
+            class="w-full bg-[#1b2327] border border-slate-600 rounded-xl p-3 text-xs text-slate-100 font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+          ></textarea>
+
+          <div class="flex justify-end gap-2">
+            <button type="button" id="btn-exec-import-poke" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold rounded-lg transition shadow">
+              ポケモン一覧を反映する
+            </button>
+          </div>
+        </div>
+
+        <!-- パネル2: 持ち物編集・読込 -->
+        <div id="panel-import-item" class="hidden space-y-3">
+          <div class="bg-[#1b2327] border border-slate-600/80 rounded-xl p-3 text-xs text-slate-300">
+            <div class="font-bold text-amber-300 mb-1">🎒 候補持ち物リスト（名前,カテゴリー の形式）</div>
+            <p class="text-slate-400">持ち物CSVやスプレッドシート（名前・カテゴリー列）をそのまま貼り付けて更新できます。</p>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-bold rounded-lg border border-slate-500 cursor-pointer transition">
+              📄 持ち物CSVを選択
+              <input type="file" id="item-csv-file-input" accept=".csv,.tsv,.txt" class="hidden" />
+            </label>
+            <button type="button" id="btn-reset-master-item" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold rounded-lg border border-slate-600 transition">
+              🔄 初期178種に戻す
+            </button>
+          </div>
+
+          <textarea
+            id="import-item-textarea"
+            rows="8"
+            class="w-full bg-[#1b2327] border border-slate-600 rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-400"
+          >${currentItemsText}</textarea>
+
+          <div class="flex justify-end gap-2">
+            <button type="button" id="btn-exec-import-item" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-bold rounded-lg transition shadow">
+              持ち物一覧を反映する
+            </button>
+          </div>
+        </div>
+      `);
+
+      // タブ切替イベント
+      const tabPoke = document.getElementById('tab-import-poke');
+      // 初期373体に戻すボタン
+      document.getElementById('btn-reset-master-poke').addEventListener('click', () => {
+        state.candidatePokemon = [...INITIAL_POKEMON];
+        state.filterPokeText = '';
+        state.filterPokeType = 'all';
+        renderTypeFilterBar();
+        renderAll();
+        closeModal();
+        showToast('チャンピオンズ標準マスターデータ（373体）に戻しました', 'success');
+      });
+
+      tabItem.addEventListener('click', () => {
+        tabItem.className = 'px-3 py-2 text-xs sm:text-sm font-bold border-b-2 border-amber-400 text-amber-300';
+        tabPoke.className = 'px-3 py-2 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200';
+        panelItem.classList.remove('hidden');
+        panelPoke.classList.add('hidden');
+      });
+
+      // CSVファイル選択時の読み込み（ポケモン）
+      document.getElementById('csv-file-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          document.getElementById('import-poke-textarea').value = ev.target.result || '';
+          showToast(`ファイル「${file.name}」を読み込みました。反映ボタンを押してください`, 'info');
+        };
+        reader.readAsText(file, 'UTF-8');
+      });
+
+      // CSVファイル選択時の読み込み（持ち物）
+      document.getElementById('item-csv-file-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          document.getElementById('import-item-textarea').value = ev.target.result || '';
+          showToast(`ファイル「${file.name}」を読み込みました。反映ボタンを押してください`, 'info');
+        };
+        reader.readAsText(file, 'UTF-8');
+      });
+
+      // 初期372体に戻すボタン
+      document.getElementById('btn-reset-master-poke').addEventListener('click', () => {
+        state.candidatePokemon = [...INITIAL_POKEMON];
+        state.filterPokeText = '';
+        state.filterPokeType = 'all';
+        renderTypeFilterBar();
+        renderAll();
+        closeModal();
+        showToast('チャンピオンズ標準マスターデータ（372体）に戻しました', 'success');
+      });
+
+      // 初期178種に戻すボタン
+      document.getElementById('btn-reset-master-item').addEventListener('click', () => {
+        state.candidateItems = [...INITIAL_ITEMS];
+        state.filterItemText = '';
+        state.filterItemCategory = 'all';
+        renderAll();
+        closeModal();
+        showToast('チャンピオンズ標準持ち物データ（178種）に戻しました', 'success');
+      });
+
+      // ポケモン反映ボタン
+      document.getElementById('btn-exec-import-poke').addEventListener('click', () => {
+        const raw = document.getElementById('import-poke-textarea').value;
+        const parsed = parsePokemonTableText(raw);
+        if (parsed.length === 0) {
+          showToast('有効なポケモンデータが見つかりませんでした。形式を確認してください', 'error');
+          return;
+        }
+
+        const mode = document.querySelector('input[name="poke-import-mode"]:checked')?.value || 'replace';
+        if (mode === 'replace') {
+          state.candidatePokemon = parsed;
+        } else {
+          const existingKeys = new Set(state.candidatePokemon.map(p => `${p.id}-${p.name}`));
+          const additions = parsed.filter(p => !existingKeys.has(`${p.id}-${p.name}`));
+          state.candidatePokemon = [...state.candidatePokemon, ...additions];
+        }
+
+        renderAll();
+        closeModal();
+        showToast(`${parsed.length}件のポケモンデータを反映しました！`, 'success');
+      });
+
+      // 持ち物反映ボタン
+      document.getElementById('btn-exec-import-item').addEventListener('click', () => {
+        const raw = document.getElementById('import-item-textarea').value;
+        const parsedItems = parseItemsText(raw);
+        if (parsedItems.length === 0) {
+          showToast('持ち物が1件も入力されていません', 'warning');
+          return;
+        }
+        state.candidateItems = parsedItems;
+        state.filterItemCategory = 'all';
+        renderAll();
+        closeModal();
+        showToast(`${parsedItems.length}件の持ち物リストを反映しました！`, 'success');
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 7. モーダル制御（テキスト出力・プリセット保存/読込）
+     * =========================================================================
+     */
+    function openModal(title, bodyHtml) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml;
+      const backdrop = document.getElementById('modal-backdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modal-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    function showExportModal() {
+      const titleName = state.partyName.trim() || 'チャンピオンズ パーティー構築';
+      const lines = state.party.map((slot, idx) => {
+        if (!slot) return `${idx + 1}. （空き枠）`;
+        const typesJa = (slot.pokemon.types || []).map(t => TYPE_INFO[t]?.ja || t).join('/');
+        const typePart = typesJa ? ` (${typesJa})` : '';
+        const abilityName = slot.ability || slot.pokemon.abilities?.[0] || '';
+        const abilityPart = abilityName ? ` / 特性:${abilityName}` : '';
+        const itemPart = slot.item ? ` @ ${slot.item.name}` : '';
+        return `${idx + 1}. ${slot.pokemon.name}${typePart}${abilityPart}${itemPart}`;
+      });
+      const exportText = `【${titleName}】\n${lines.join('\n')}`;
+
+      openModal('📋 パーティーテキスト出力', `
+        <p class="text-xs text-slate-300">構築メモやDiscord・SNS共有用にコピーできます。</p>
+        <textarea id="export-textarea" rows="8" readonly class="w-full bg-[#1b2327] border border-slate-600 rounded-xl p-3 text-xs sm:text-sm text-slate-100 font-mono focus:outline-none">${exportText}</textarea>
+        <div class="flex justify-end">
+          <button id="btn-exec-copy" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold rounded-lg transition">
+            クリップボードにコピー
+          </button>
+        </div>
+      `);
+
+      document.getElementById('btn-exec-copy').addEventListener('click', () => {
+        const textarea = document.getElementById('export-textarea');
+        textarea.select();
+        document.execCommand('copy');
+        showToast('パーティー構成をコピーしました！', 'success');
+        closeModal();
+      });
+    }
+
+    /**
+     * パーティーデータ（パーティー名・6体のポケモン・持ち物）をURLハッシュへエンコード／デコード
+     */
+    function encodePartyToShareHash() {
+      const compactPayload = {
+        n: state.partyName.trim(),
+        s: state.party.map(slot => {
+          if (!slot) return null;
+          return [
+            slot.pokemon.id,
+            slot.pokemon.name,
+            slot.pokemon.types || [],
+            slot.item ? slot.item.name : '',
+            slot.ability || slot.pokemon.abilities?.[0] || ''
+          ];
+        })
+      };
+      const json = JSON.stringify(compactPayload);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      bytes.forEach(b => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodePartyFromShareHash(hashStr) {
+      try {
+        let base64 = hashStr.replace(/-/g, '+').replace(/_/g, '/');
+        while (base64.length % 4) base64 += '=';
+        const bin = atob(base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const json = new TextDecoder().decode(bytes);
+        const parsed = JSON.parse(json);
+
+        if (!parsed || !Array.isArray(parsed.s) || parsed.s.length !== 6) return null;
+
+        const restoredParty = parsed.s.map((entry, idx) => {
+          if (!entry || !Array.isArray(entry)) return null;
+          const [id, name, types, itemName, abilityName] = entry;
+          const masterMatch = INITIAL_POKEMON.find(m => m.name === name && m.id === Number(id));
+          const abilities = masterMatch?.abilities || (abilityName ? [String(abilityName)] : []);
+          return {
+            pokemon: {
+              id: Number(id) || 0,
+              name: String(name || ''),
+              types: Array.isArray(types) ? types : [],
+              abilities
+            },
+            ability: abilityName ? String(abilityName) : (abilities[0] || ''),
+            item: itemName
+              ? {
+                  id: `shared-item-${idx}-${Date.now()}`,
+                  name: String(itemName),
+                  slug: ITEM_SLUG_MAP[itemName] || null
+                }
+              : null
+          };
+        });
+
+        return {
+          partyName: typeof parsed.n === 'string' ? parsed.n : '',
+          party: restoredParty
+        };
+      } catch (e) {
+        console.warn('共有URLの解析に失敗しました:', e);
+        return null;
+      }
+    }
+
+    function checkAndApplySharedUrl() {
+      const hash = window.location.hash || '';
+      if (!hash.startsWith('#p=')) return false;
+      const encoded = hash.slice(3);
+      const restored = decodePartyFromShareHash(encoded);
+      if (!restored) {
+        showToast('共有URLの読み込みに失敗しました', 'error');
+        return false;
+      }
+
+      state.partyName = restored.partyName;
+      state.activePresetId = null;
+      state.party = restored.party;
+
+      // 共有されたポケモン・持ち物が候補欄に無ければ自動で候補リストにも追加しておく
+      restored.party.forEach(slot => {
+        if (!slot) return;
+        const existsPoke = state.candidatePokemon.some(p => p.name === slot.pokemon.name && p.id === slot.pokemon.id);
+        if (!existsPoke) {
+          state.candidatePokemon.push({ ...slot.pokemon });
+        }
+        if (slot.item) {
+          const existsItem = state.candidateItems.some(i => i.name === slot.item.name);
+          if (!existsItem) {
+            state.candidateItems.push({ ...slot.item });
+          }
+        }
+      });
+
+      // URLハッシュを消去（リロード時に毎回上書きされるのを防ぐ）
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      return true;
+    }
+
+    function showShareLinkModal() {
+      const encoded = encodePartyToShareHash();
+      const baseUrl = window.location.href.split('#')[0];
+      const shareUrl = `${baseUrl}#p=${encoded}`;
+
+      openModal('🔗 共有URLを作成しました', `
+        <div class="space-y-3">
+          <p class="text-xs sm:text-sm text-slate-300">
+            このURLをDiscordやLINE・Xなどで送ると、相手がリンクを開いた瞬間に<strong class="text-white">現在のパーティー名・6体・持ち物</strong>がそのまま画面に復元されます。
+          </p>
+          <div class="bg-[#1b2327] border border-slate-600 rounded-xl p-2.5">
+            <input
+              id="share-url-input"
+              type="text"
+              readonly
+              value="${shareUrl}"
+              class="w-full bg-transparent text-xs text-teal-300 font-mono focus:outline-none select-all"
+            />
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-slate-400">※サーバー登録不要・URL自体に編成データが埋め込まれます</span>
+            <button id="btn-copy-share-url" class="px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-bold rounded-lg transition shrink-0 shadow">
+              URLをコピーする
+            </button>
+          </div>
+        </div>
+      `);
+
+      document.getElementById('btn-copy-share-url').addEventListener('click', () => {
+        const input = document.getElementById('share-url-input');
+        input.select();
+        document.execCommand('copy');
+        showToast('共有URLをコピーしました！', 'success');
+        closeModal();
+      });
+    }
+
+    function showLoadPresetModal() {
+      const presets = state.presets;
+
+      if (presets.length === 0) {
+        openModal('📂 保存済みパーティー一覧', `
+          <div class="py-8 text-center space-y-2">
+            <p class="text-sm text-slate-300 font-bold">保存されているパーティーはまだありません。</p>
+            <p class="text-xs text-slate-400">左上の入力欄にパーティー名を入れて「💾 保存」を押すとここに一覧表示されます。</p>
+          </div>
+        `);
+        return;
+      }
+
+      const listHtml = presets.map(p => {
+        const isCurrent = p.id === state.activePresetId;
+        const spritesHtml = p.party.map(slot => slot
+          ? `<div class="relative w-10 h-10 bg-white rounded-lg border border-slate-300 flex items-center justify-center shrink-0" title="${slot.pokemon.name}${slot.item ? ' @ ' + slot.item.name : ''}">
+               <img src="${getPokemonSpriteUrl(slot.pokemon)}" class="w-9 h-9 object-contain">
+             </div>`
+          : `<div class="w-10 h-10 rounded-lg bg-slate-800/80 border border-dashed border-slate-600 shrink-0"></div>`
+        ).join('');
+
+        return `
+          <div class="bg-[#1b2327] border ${isCurrent ? 'border-sky-400 ring-1 ring-sky-400/50' : 'border-slate-600'} rounded-xl p-3 flex flex-col gap-2.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-extrabold text-white truncate">${p.name}</span>
+                  ${isCurrent ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">選択中</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-400">更新: ${p.updatedAt || p.createdAt || ''}</div>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <button data-load-id="${p.id}" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition">読込</button>
+                <button data-del-id="${p.id}" class="px-2.5 py-1.5 bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold rounded-lg transition">削除</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">${spritesHtml}</div>
+          </div>
+        `;
+      }).join('');
+
+      openModal(`📂 保存済みパーティー一覧 (${presets.length}件)`, `
+        <div class="max-h-96 overflow-y-auto space-y-2.5 pr-1">${listHtml}</div>
+      `);
+
+      document.querySelectorAll('[data-load-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyPresetById(Number(btn.dataset.loadId));
+          closeModal();
+        });
+      });
+
+      document.querySelectorAll('[data-del-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const delId = Number(btn.dataset.delId);
+          state.presets = state.presets.filter(x => x.id !== delId);
+          if (state.activePresetId === delId) {
+            state.activePresetId = null;
+          }
+          savePresetsToStorage();
+          renderAll();
+          showLoadPresetModal();
+          showToast('保存済みパーティーを削除しました');
+        });
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 8. 初期化イベント登録
+     * =========================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadCurrentState();
+      const loadedFromShare = checkAndApplySharedUrl();
+      renderTypeFilterBar();
+      renderAll();
+      if (loadedFromShare) {
+        showToast(`共有された構築${state.partyName ? `「${state.partyName}」` : ''}を読み込みました！`, 'success');
+      }
+
+      // パーティー名入力欄のリアルタイム反映
+      const partyNameInput = document.getElementById('party-name-input');
+      partyNameInput.addEventListener('input', (e) => {
+        state.partyName = e.target.value;
+        saveCurrentState();
+      });
+      partyNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleSaveParty(false);
+        }
+      });
+
+      // 保存・別名保存ボタン
+      document.getElementById('btn-save-party').addEventListener('click', () => handleSaveParty(false));
+      document.getElementById('btn-save-as-new').addEventListener('click', () => handleSaveParty(true));
+
+      // ポケモン検索フィルター
+      const pokeSearchInput = document.getElementById('pokemon-filter-input');
+      const clearPokeSearchBtn = document.getElementById('btn-clear-poke-search');
+      pokeSearchInput.addEventListener('input', (e) => {
+        state.filterPokeText = e.target.value;
+        clearPokeSearchBtn.classList.toggle('hidden', !state.filterPokeText);
+        renderCandidatePokemonGrid();
+      });
+      clearPokeSearchBtn.addEventListener('click', () => {
+        state.filterPokeText = '';
+        pokeSearchInput.value = '';
+        clearPokeSearchBtn.classList.add('hidden');
+        renderCandidatePokemonGrid();
+      });
+
+      // 持ち物検索フィルター
+      const itemSearchInput = document.getElementById('item-filter-input');
+      const clearItemSearchBtn = document.getElementById('btn-clear-item-search');
+      itemSearchInput.addEventListener('input', (e) => {
+        state.filterItemText = e.target.value;
+        clearItemSearchBtn.classList.toggle('hidden', !state.filterItemText);
+        renderCandidateItemGrid();
+      });
+      clearItemSearchBtn.addEventListener('click', () => {
+        state.filterItemText = '';
+        itemSearchInput.value = '';
+        clearItemSearchBtn.classList.add('hidden');
+        renderCandidateItemGrid();
+      });
+
+      // ツールバーボタン
+      document.getElementById('btn-open-import').addEventListener('click', openImportModal);
+      document.getElementById('btn-copy-party').addEventListener('click', showExportModal);
+      document.getElementById('btn-share-link').addEventListener('click', showShareLinkModal);
+      document.getElementById('btn-load-preset').addEventListener('click', showLoadPresetModal);
+
+      document.getElementById('btn-clear-party').addEventListener('click', () => {
+        state.party = [null, null, null, null, null, null];
+        state.partyName = '';
+        state.activePresetId = null;
+        renderAll();
+        showToast('パーティー6枠と名前をリセットしました');
+      });
+
+      // モーダル閉じる
+      document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+      document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-backdrop') closeModal();
+      });
+    });
+  </script>
+</body>
+</html>
