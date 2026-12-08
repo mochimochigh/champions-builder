@@ -601,6 +601,56 @@
       '10まんボルト', 'かえんほうしゃ', 'シャドーボール', 'ムーンフォース'
     ];
 
+    // 全技マスターリスト（途中入力インクリメンタルサジェスト用）
+    const ALL_MOVES_MASTER = [
+      '10まんばりき', '10まんボルト', 'あおいほのお', 'アクアジェット', 'アクアステップ', 'アクアテール', 'アクアブレイク',
+      'あくうせつだん', 'あくのはどう', 'あくび', 'あさのひざし', 'アシストパワー', 'あまえる', 'あまごい', 'あまのはり',
+      'あやしいひかり', 'あられ', 'アンコール', 'あんこくきょうだ', 'いあいぎり', 'いえき', 'いかりのこな', 'いかりのまえば',
+      'イカサマ', 'いたみわけ', 'いばる', 'いびき', 'イヤなおと', 'いやしのすず', 'いやしのねがい', 'いやしのはどう',
+      'インファイト', 'ウェザーボール', 'ウェーブタックル', 'うたう', 'うたかたのアリア', 'ウッドハンマー', 'ウッドホーン',
+      'うらみ', 'エアスラッシュ', 'エアロブラスト', 'エナジーボール', 'エレクトロビーム', 'エレキネット', 'エレキフィールド',
+      'エレキボール', 'エンペラーダイブ', 'おいかぜ', 'おいうち', 'おうふくビンタ', 'おさきにどうぞ', 'おだてる',
+      'おどろかす', 'おにび', 'おはかまいり', 'おんがえし', 'オーバーヒート', 'かいでんぱ', 'かいふくしれい',
+      'かいふくふうじ', 'かえんぐるま', 'かえんだん', 'かえんほうしゃ', 'かえんボール', 'かげうち', 'かげぶんしん',
+      'かたきうち', 'かふんだんご', 'かみくだく', 'かみなり', 'かみなりパンチ', 'かみなりのキバ', 'からげんき',
+      'かわらわり', 'がんせきふうじ', 'がんせきほう', 'きあいだま', 'きあいパンチ', 'きしかいせい', 'きつけ',
+      'きゅうけつ', 'きょけんとつげき', 'きらめくおと', 'きりばらい', 'きんぞくおん', 'ギガインパクト', 'ギガドレイン',
+      'くさむすび', 'くさわけ', 'くすぐる', 'くろいきり', 'くろいまなざし', 'グロウパンチ', 'グラススライダー',
+      'グラスフィールド', 'グランドフォース', 'げきりん', 'げんしのちから', 'けたぐり', 'こうごうせい', 'こうそくいどう',
+      'こうそくスピン', 'こおりのいぶき', 'こおりのキバ', 'こおりのつぶて', 'こごえるかぜ', 'こころのめ', 'こらえる',
+      'ころがる', 'こんげんのはどう', 'ゴールドラッシュ', 'ゴッドバード', 'コメットパンチ', 'サイコカッター',
+      'サイコキネシス', 'サイコショック', 'サイコノイズ', 'サイコフィールド', 'サイコブレイク', 'サイコファング',
+      'さばきのつぶて', 'さみだれづき', 'さわぐ', 'サンダーダイブ', 'しおづけ', 'しおふき', 'しおみず',
+      'しぜんのちから', 'しぜんのめぐみ', 'しっとのほのお', 'しっぺがえし', 'しねんのずつき', 'しびれごな',
+      'シャドークロー', 'シャドーダイブ', 'シャドーパンチ', 'シャドーボール', 'シャドーボーン', 'シャドーレイ',
+      'じゃれつく', 'じこあんじ', 'じこさいせい', 'じしん', 'じならし', 'じばく', 'じわれ', 'しんくうは',
+      'しんそく', 'しんぴのまもり', 'ジャイロボール', 'すてゼリフ', 'すてみタックル', 'ステルスロック', 'ストーンエッジ',
+      'スパーク', 'スピードスター', 'スケイルショット', 'すなじごく', 'すなあらし', 'すりかえ', 'せいなるつるぎ',
+      'せいなるほのお', 'せいちょう', 'ぜったいれいど', 'ソウルクラッシュ', 'ソーラービーム', 'ソーラーブレード',
+      'そらをとぶ', 'だいばくはつ', 'だいもんじ', 'だいちのちから', 'だくりゅう', 'たたりめ', 'たねばくだん',
+      'タネマシンガン', 'ダブルウイング', 'ダストシュート', 'ちきゅうなげ', 'チャージビーム', 'ちょうのまい',
+      'ちょうはつ', 'つっぱり', 'つばめがえし', 'つららおとし', 'つららばり', 'つるぎのまい', 'であいがしら',
+      'てっぺき', 'てだすけ', 'テラバースト', 'でんこうせっか', 'でんじは', 'でんじふゆう', 'どくガス', 'どくづき',
+      'どくどく', 'どくのこな', 'どくびし', 'ドゲザン', 'とびかかる', 'とびはねる', 'とびひざげり', 'ともえなげ',
+      'トライアタック', 'ドラゴンクロー', 'ドラゴンテール', 'ドラゴンアロー', 'ドラゴンダイブ', 'トリック',
+      'トリックフラワー', 'トリックルーム', 'トリプルアクセル', 'ドレインキッス', 'ドレインパンチ', 'どろぼう',
+      'とんぼがえり', 'なげつける', 'なまける', 'なみのり', 'ニトロチャージ', 'にほんばれ', 'ねがいごと',
+      'ねこだまし', 'ねごと', 'ねっさのだいち', 'ねっとう', 'ねむりごな', 'ねむる', 'のしかかり', 'のろい',
+      'はかいこうせん', 'はがねのつばさ', 'はたきおとす', 'はどうだん', 'はねやすめ', 'はらだいこ', 'バトンタッチ',
+      'バレットパンチ', 'バークアウト', 'ハイドロポンプ', 'ハイパーボイス', 'ばかぢから', 'ひかりのかべ',
+      'ビルドアップ', 'ふいうち', 'ふういん', 'ふきとばし', 'ふぶき', 'フレアソング', 'フレアドライブ',
+      'ブレイブバード', 'ブレイジングソウルビート', 'ふんえん', 'ヘドロウェーブ', 'ヘドロばくだん', 'ヘビーボンバー',
+      'ほえる', 'ほのおのうず', 'ほのおのキバ', 'ほのおのパンチ', 'ほのおのまい', 'ほろびのうた', 'ボディプレス',
+      'ボルトチェンジ', 'ぼうふう', 'まきびし', 'マグマストーム', 'マジカルシャイン', 'マジカルフレイム', 'マッハパンチ',
+      'まもる', 'みがわり', 'みきり', 'みずしゅりけん', 'みずのはどう', 'みちづれ', 'ミストボール', 'ムーンフォース',
+      'むしのさざめき', 'むしのていこう', 'めいそう', 'メガホーン', 'メタルバースト', 'もろはのずつき',
+      'やどりぎのタネ', 'ゆきなだれ', 'ゆびをふる', 'ラスターカノン', 'ラスターパージ', 'リーフストーム', 'リーフブレード',
+      'リフレクター', 'りゅうせいぐん', 'りゅうのいぶき', 'りゅうのまい', 'りゅうのはどう', 'れいとうパンチ',
+      'れいとうビーム', 'れんぞくぎり', 'ロックブラスト', 'ワイドガード', 'ワイドフォース', 'わるだくみ',
+      'クイックターン', 'アイアンヘッド', 'いわなだれ', 'パワージェム', 'かなしばり', 'コートチェンジ',
+      'ハサミギロチン', 'ふんどのこぶし', 'いのちがけ', 'このゆびとまれ'
+    ];
+
     // チャンピオンズ構築用元データ（全373体・M9_3 CSV種族値完全収録）
     const POKEMON_MASTER_RAW = [
       {"id": 3, "name": "フシギバナ", "t1": "くさ", "t2": "どく", "a1": "しんりょく", "a2": "", "ha": "ようりょくそ", "bs": [80, 82, 83, 100, 100, 80]},
@@ -1006,6 +1056,11 @@
       abilities: buildAbilitiesList(p.a1, p.a2, p.ha),
       baseStats: arrayToBaseStats(p.bs)
     }));
+
+    // 全ポケモンの特性一覧（重複除去済み・サジェスト用）
+    const ALL_ABILITIES_MASTER = Array.from(
+      new Set(INITIAL_POKEMON.flatMap(p => p.abilities || []))
+    ).sort((a, b) => a.localeCompare(b, 'ja'));
 
     // 全ポケモンの各能力値上位10%ボーダーを動的算出
     function computeTop10PercentThresholds(pokemonList) {
@@ -2631,7 +2686,73 @@
       COMMON_META_MOVES.forEach(m => {
         if (!combined.includes(m)) combined.push(m);
       });
+      ALL_MOVES_MASTER.forEach(m => {
+        if (!combined.includes(m)) combined.push(m);
+      });
       return { specific: fallbackSpecific, all: combined };
+    }
+
+    // 途中入力で即座に候補を提示するカスタムインクリメンタルサジェストヘルパー
+    function attachLiveSuggestDropdown(inputEl, getCandidatesFn, onSelectFn) {
+      if (!inputEl || inputEl.dataset.suggestBound === '1') return;
+      inputEl.dataset.suggestBound = '1';
+
+      const wrapper = inputEl.parentElement;
+      if (!wrapper) return;
+      wrapper.classList.add('relative');
+
+      const dropdown = document.createElement('div');
+      dropdown.className = 'hidden absolute left-0 right-0 top-full mt-1 z-50 bg-[#161d22] border border-sky-400/80 rounded-lg shadow-2xl max-h-44 overflow-y-auto divide-y divide-slate-800';
+      wrapper.appendChild(dropdown);
+
+      const renderCandidates = () => {
+        const q = inputEl.value.trim().toLowerCase();
+        const rawList = getCandidatesFn() || [];
+        const matched = q
+          ? rawList.filter(item => item.toLowerCase().includes(q))
+          : rawList;
+
+        // 前方一致を優先して並べ替え
+        const sorted = [...matched].sort((a, b) => {
+          if (!q) return 0;
+          const aStarts = a.toLowerCase().startsWith(q);
+          const bStarts = b.toLowerCase().startsWith(q);
+          if (aStarts && !bStarts) return -1;
+          if (!aStarts && bStarts) return 1;
+          return 0;
+        }).slice(0, 30);
+
+        if (sorted.length === 0) {
+          dropdown.classList.add('hidden');
+          return;
+        }
+
+        dropdown.innerHTML = sorted.map(val => `
+          <button
+            type="button"
+            data-suggest-val="${val.replace(/"/g, '&quot;')}"
+            class="w-full text-left px-2.5 py-1.5 text-xs font-bold text-slate-100 hover:bg-sky-600 hover:text-white transition truncate block"
+          >${val}</button>
+        `).join('');
+
+        dropdown.querySelectorAll('[data-suggest-val]').forEach(btn => {
+          btn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            const chosen = btn.dataset.suggestVal;
+            inputEl.value = chosen;
+            dropdown.classList.add('hidden');
+            onSelectFn(chosen);
+          });
+        });
+
+        dropdown.classList.remove('hidden');
+      };
+
+      inputEl.addEventListener('focus', renderCandidates);
+      inputEl.addEventListener('input', renderCandidates);
+      inputEl.addEventListener('blur', () => {
+        setTimeout(() => dropdown.classList.add('hidden'), 150);
+      });
     }
 
     function buildStatRankingPanelHtml(currentPoke) {
@@ -2805,18 +2926,20 @@
           )
         : rankedGroupList;
 
+      // スマホでも縦に間延びしない「H / A / B / C / D / S / 合計」コンパクト横並びタブ
       const tabsHtml = tabs.map(t => {
         const isActive = t.key === activeKey;
         return `
           <button
             type="button"
             data-rank-stat="${t.key}"
-            class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition flex-1 text-center ${
+            title="${t.fullLabel}"
+            class="px-1.5 sm:px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition flex-1 text-center whitespace-nowrap ${
               isActive
                 ? 'bg-amber-500 text-slate-950 shadow-sm'
                 : 'bg-[#161d22] text-slate-300 hover:bg-slate-700 hover:text-white'
             }"
-          >${t.fullLabel}</button>
+          >${t.label}</button>
         `;
       }).join('');
 
@@ -2840,87 +2963,93 @@
         `
         : '';
 
-      const rowsHtml = displayedList.map(item => {
-        const p = item.poke;
-        const bs = p.baseStats || {};
-        const isInParty = partyNameSet.has(p.name);
-        const rankBadgeClass =
-          item.rank === 1 ? 'bg-amber-400 text-slate-950' :
-          item.rank === 2 ? 'bg-slate-300 text-slate-950' :
-          item.rank === 3 ? 'bg-amber-700 text-white' :
-          'bg-slate-800 text-slate-300';
+      const buildRankRowsHtml = (list) => {
+        if (list.length === 0) {
+          return '<div class="text-center text-xs text-slate-400 py-8">一致するポケモンがいません</div>';
+        }
+        return list.map(item => {
+          const p = item.poke;
+          const bs = p.baseStats || {};
+          const isInParty = partyNameSet.has(p.name);
+          const rankBadgeClass =
+            item.rank === 1 ? 'bg-amber-400 text-slate-950' :
+            item.rank === 2 ? 'bg-slate-300 text-slate-950' :
+            item.rank === 3 ? 'bg-amber-700 text-white' :
+            'bg-slate-800 text-slate-300';
 
-        const statCellsHtml = STAT_KEYS.map(s => {
-          const v = Number(bs[s.key]) || 0;
-          const isTarget = activeKey === s.key;
-          const isTop10 = v >= top10Thresholds[s.key];
+          const statCellsHtml = STAT_KEYS.map(s => {
+            const v = Number(bs[s.key]) || 0;
+            const isTarget = activeKey === s.key;
+            const isTop10 = v >= top10Thresholds[s.key];
+            return `
+              <div class="text-center px-1 py-0.5 rounded ${
+                isTarget
+                  ? 'bg-amber-500/25 border border-amber-400/70 text-amber-200 font-black'
+                  : isTop10
+                    ? 'text-amber-300 font-extrabold'
+                    : 'text-slate-300 font-bold'
+              }">
+                <div class="text-[9px] text-slate-400 leading-none">${s.short}</div>
+                <div class="text-xs leading-tight mt-0.5">${v}</div>
+              </div>
+            `;
+          }).join('');
+
+          const bstVal = getPokemonBaseStatByKey(p, 'bst');
+
           return `
-            <div class="text-center px-1 py-0.5 rounded ${
-              isTarget
-                ? 'bg-amber-500/25 border border-amber-400/70 text-amber-200 font-black'
-                : isTop10
-                  ? 'text-amber-300 font-extrabold'
-                  : 'text-slate-300 font-bold'
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl border transition ${
+              isInParty
+                ? 'bg-sky-500/15 border-sky-400/80 shadow-xs'
+                : 'bg-[#1b2327] border-slate-700/80 hover:border-slate-500'
             }">
-              <div class="text-[9px] text-slate-400 leading-none">${s.short}</div>
-              <div class="text-xs leading-tight mt-0.5">${v}</div>
+              <div class="flex items-center justify-between sm:justify-start gap-2.5 min-w-0 flex-1">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-9 text-center text-xs font-black py-1 rounded-lg shrink-0 ${rankBadgeClass}">${item.rank}位</span>
+                  <div class="w-10 h-10 rounded-lg bg-white border border-slate-300 flex items-center justify-center shrink-0">
+                    <img src="${getPokemonSpriteUrl(p)}" alt="${p.name}" class="w-9 h-9 object-contain" loading="lazy">
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-xs sm:text-sm font-extrabold text-white truncate">${p.name}</span>
+                      ${getMegaBadgeHtml(p.name)}
+                      ${isInParty ? '<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-sky-500 text-white">手持ち</span>' : ''}
+                    </div>
+                    <div class="flex items-center gap-1 mt-0.5 flex-wrap">
+                      ${renderTypeBadges(p.types)}
+                      <span class="text-[10px] text-slate-400 truncate">${(p.abilities || []).join(' / ')}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sm:hidden text-right shrink-0">
+                  <div class="text-[10px] text-slate-400 font-bold">${activeTabInfo.fullLabel}</div>
+                  <div class="text-base font-black text-amber-300 leading-none">${item.val}</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-7 gap-1 sm:w-[340px] shrink-0 bg-[#13191c] p-1 rounded-lg border border-slate-700/80">
+                ${statCellsHtml}
+                <div class="text-center px-1 py-0.5 rounded ${
+                  activeKey === 'bst'
+                    ? 'bg-amber-500/25 border border-amber-400/70 text-amber-200 font-black'
+                    : 'text-slate-200 font-extrabold'
+                }">
+                  <div class="text-[9px] text-slate-400 leading-none">計</div>
+                  <div class="text-xs leading-tight mt-0.5">${bstVal}</div>
+                </div>
+              </div>
             </div>
           `;
         }).join('');
-
-        const bstVal = getPokemonBaseStatByKey(p, 'bst');
-
-        return `
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl border transition ${
-            isInParty
-              ? 'bg-sky-500/15 border-sky-400/80 shadow-xs'
-              : 'bg-[#1b2327] border-slate-700/80 hover:border-slate-500'
-          }">
-            <div class="flex items-center justify-between sm:justify-start gap-2.5 min-w-0 flex-1">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-9 text-center text-xs font-black py-1 rounded-lg shrink-0 ${rankBadgeClass}">${item.rank}位</span>
-                <div class="w-10 h-10 rounded-lg bg-white border border-slate-300 flex items-center justify-center shrink-0">
-                  <img src="${getPokemonSpriteUrl(p)}" alt="${p.name}" class="w-9 h-9 object-contain" loading="lazy">
-                </div>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-xs sm:text-sm font-extrabold text-white truncate">${p.name}</span>
-                    ${getMegaBadgeHtml(p.name)}
-                    ${isInParty ? '<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-sky-500 text-white">手持ち</span>' : ''}
-                  </div>
-                  <div class="flex items-center gap-1 mt-0.5">
-                    ${renderTypeBadges(p.types)}
-                  </div>
-                </div>
-              </div>
-
-              <div class="sm:hidden text-right shrink-0">
-                <div class="text-[10px] text-slate-400 font-bold">${activeTabInfo.fullLabel}</div>
-                <div class="text-base font-black text-amber-300 leading-none">${item.val}</div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-7 gap-1 sm:w-[340px] shrink-0 bg-[#13191c] p-1 rounded-lg border border-slate-700/80">
-              ${statCellsHtml}
-              <div class="text-center px-1 py-0.5 rounded ${
-                activeKey === 'bst'
-                  ? 'bg-amber-500/25 border border-amber-400/70 text-amber-200 font-black'
-                  : 'text-slate-200 font-extrabold'
-              }">
-                <div class="text-[9px] text-slate-400 leading-none">計</div>
-                <div class="text-xs leading-tight mt-0.5">${bstVal}</div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
+      };
 
       area.innerHTML = `
         <div class="bg-[#222d35] rounded-xl border border-slate-600/80 p-3 sm:p-4 space-y-3 shadow-xl">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-2.5">
             <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0">🏆 種族値ランキング</span>
-              <span class="text-[11px] sm:text-sm font-bold text-slate-200 truncate">${activeTypeLabel} / ${activeTabInfo.fullLabel}順（全${rankedGroupList.length}体）</span>
+              <span id="rank-header-subtitle" class="text-[11px] sm:text-sm font-bold text-slate-200 truncate">${activeTypeLabel} / ${activeTabInfo.fullLabel}順（全${rankedGroupList.length}体）</span>
             </div>
 
             <div class="relative w-full sm:w-64">
@@ -2929,9 +3058,10 @@
                 id="rank-search-input"
                 value="${(state.rankingSearchText || '').replace(/"/g, '&quot;')}"
                 placeholder="ポケモン名・特性で絞り込み..."
+                autocomplete="off"
                 class="w-full pl-3 pr-7 py-1.5 bg-[#1b2327] border border-slate-600 rounded-lg text-xs text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
               />
-              ${state.rankingSearchText ? `<button type="button" id="btn-clear-rank-search" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">&times;</button>` : ''}
+              <button type="button" id="btn-clear-rank-search" class="${state.rankingSearchText ? '' : 'hidden '}absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">&times;</button>
             </div>
           </div>
 
@@ -2943,8 +3073,8 @@
 
           ${partySummaryHtml}
 
-          <div class="space-y-1.5 max-h-[560px] overflow-y-auto pr-1">
-            ${rowsHtml || '<div class="text-center text-xs text-slate-400 py-8">一致するポケモンがいません</div>'}
+          <div id="rank-list-rows" class="space-y-1.5 max-h-[560px] overflow-y-auto pr-1">
+            ${buildRankRowsHtml(displayedList)}
           </div>
         </div>
       `;
@@ -2976,28 +3106,60 @@
       });
 
       const searchInp = document.getElementById('rank-search-input');
+      const clearBtn = document.getElementById('btn-clear-rank-search');
+      const rowsContainer = document.getElementById('rank-list-rows');
+
+      const applyRankSearchFilterOnly = () => {
+        const q = (state.rankingSearchText || '').trim().toLowerCase();
+        const filtered = q
+          ? rankedGroupList.filter(r =>
+              r.poke.name.toLowerCase().includes(q) ||
+              String(r.poke.id).includes(q) ||
+              (r.poke.abilities || []).join(' ').toLowerCase().includes(q)
+            )
+          : rankedGroupList;
+        if (rowsContainer) {
+          rowsContainer.innerHTML = buildRankRowsHtml(filtered);
+        }
+        if (clearBtn) {
+          clearBtn.classList.toggle('hidden', !state.rankingSearchText);
+        }
+        saveCurrentState();
+      };
+
       if (searchInp) {
-        searchInp.addEventListener('input', (e) => {
-          const caret = e.target.selectionStart;
-          state.rankingSearchText = e.target.value;
-          saveCurrentState();
-          renderMobileDock();
-          renderRankTab();
-          const reInp = document.getElementById('rank-search-input');
-          if (reInp) {
-            reInp.focus();
-            reInp.setSelectionRange(caret, caret);
-          }
+        let isImeComposing = false;
+        searchInp.addEventListener('compositionstart', () => {
+          isImeComposing = true;
         });
+        searchInp.addEventListener('compositionend', () => {
+          isImeComposing = false;
+          state.rankingSearchText = searchInp.value;
+          applyRankSearchFilterOnly();
+        });
+        searchInp.addEventListener('input', () => {
+          if (isImeComposing) return;
+          state.rankingSearchText = searchInp.value;
+          applyRankSearchFilterOnly();
+        });
+
+        // 特性名・ポケモン名の途中入力インクリメンタルサジェストも付与
+        attachLiveSuggestDropdown(
+          searchInp,
+          () => [...ALL_ABILITIES_MASTER, ...rankedGroupList.map(r => r.poke.name)],
+          (chosenVal) => {
+            state.rankingSearchText = chosenVal;
+            applyRankSearchFilterOnly();
+          }
+        );
       }
 
-      const clearBtn = document.getElementById('btn-clear-rank-search');
       if (clearBtn) {
         clearBtn.addEventListener('click', () => {
           state.rankingSearchText = '';
-          saveCurrentState();
+          if (searchInp) searchInp.value = '';
+          applyRankSearchFilterOnly();
           renderMobileDock();
-          renderRankTab();
         });
       }
     }
@@ -3103,10 +3265,10 @@
             <div class="relative flex-1">
               <input
                 type="text"
-                list="${datalistId}"
                 value="${moveVal}"
                 data-move-input="${slotIndex}-${mIdx}"
                 placeholder="技名を入力または候補から選択"
+                autocomplete="off"
                 class="w-full bg-[#1b2327] border border-slate-600 rounded-lg px-2 py-1 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
               />
               ${moveVal ? `<button type="button" data-move-clear="${slotIndex}-${mIdx}" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-400 text-xs font-bold">&times;</button>` : ''}
@@ -3176,17 +3338,16 @@
                   <div class="grid grid-cols-2 gap-2">
                     <div>
                       <label class="block text-[10px] font-bold text-slate-400 mb-0.5">✨ 特性（選択・入力可）</label>
-                      <datalist id="ability-list-compact-${slotIndex}">
-                        ${abilities.map(ab => `<option value="${ab}"></option>`).join('')}
-                      </datalist>
-                      <input
-                        type="text"
-                        list="ability-list-compact-${slotIndex}"
-                        value="${selectedAbility.replace(/"/g, '&quot;')}"
-                        data-train-ability="${slotIndex}"
-                        placeholder="特性を入力・選択"
-                        class="w-full bg-[#1b2327] border border-slate-600 rounded-lg px-2 py-1.5 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
-                      />
+                      <div class="relative">
+                        <input
+                          type="text"
+                          value="${selectedAbility.replace(/"/g, '&quot;')}"
+                          data-train-ability="${slotIndex}"
+                          placeholder="特性を入力・選択"
+                          autocomplete="off"
+                          class="w-full bg-[#1b2327] border border-slate-600 rounded-lg px-2 py-1.5 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                        />
+                      </div>
                     </div>
                     <div>
                       <label class="block text-[10px] font-bold text-slate-400 mb-0.5">🧬 能力補正（性格）</label>
@@ -3267,10 +3428,10 @@
                   <div class="relative">
                     <input
                       type="text"
-                      list="${abilityDatalistId}"
                       value="${selectedAbility.replace(/"/g, '&quot;')}"
                       data-train-ability="${slotIndex}"
                       placeholder="特性を選択または入力"
+                      autocomplete="off"
                       class="w-full bg-[#1b2327] border border-slate-600 rounded-lg pl-2 pr-6 py-1 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
                     />
                     ${selectedAbility ? `<button type="button" data-clear-train-ability="${slotIndex}" title="特性をクリア" class="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-400 text-xs font-bold">&times;</button>` : ''}
@@ -3478,19 +3639,47 @@
       });
 
       rootEl.querySelectorAll('[data-train-ability]').forEach(el => {
+        const idx = Number(el.dataset.trainAbility);
+        let isImeComposing = false;
         const syncAbility = () => {
-          const idx = Number(el.dataset.trainAbility);
           if (state.party[idx]) {
             state.party[idx].ability = el.value.trim();
             saveCurrentState();
             renderPartyGrid();
           }
         };
-        el.addEventListener('input', syncAbility);
-        el.addEventListener('change', () => {
-          syncAbility();
-          renderTrainTab();
+        el.addEventListener('compositionstart', () => {
+          isImeComposing = true;
         });
+        el.addEventListener('compositionend', () => {
+          isImeComposing = false;
+          syncAbility();
+        });
+        el.addEventListener('input', () => {
+          if (isImeComposing) return;
+          syncAbility();
+        });
+        el.addEventListener('change', () => {
+          if (isImeComposing) return;
+          syncAbility();
+        });
+
+        // 該当ポケモンの固有特性を先頭に、全特性リストから途中入力サジェストを表示
+        attachLiveSuggestDropdown(
+          el,
+          () => {
+            const ownAbilities = state.party[idx]?.pokemon?.abilities || [];
+            return [...ownAbilities, ...ALL_ABILITIES_MASTER.filter(a => !ownAbilities.includes(a))];
+          },
+          (chosenVal) => {
+            if (state.party[idx]) {
+              state.party[idx].ability = chosenVal;
+              saveCurrentState();
+              renderPartyGrid();
+              renderTrainTab();
+            }
+          }
+        );
       });
 
       rootEl.querySelectorAll('[data-clear-train-ability]').forEach(btn => {
@@ -3619,16 +3808,49 @@
       });
 
       rootEl.querySelectorAll('[data-move-input]').forEach(inp => {
-        inp.addEventListener('change', () => {
-          const [idxStr, mIdxStr] = inp.dataset.moveInput.split('-');
-          const idx = Number(idxStr);
-          const mIdx = Number(mIdxStr);
+        const [idxStr, mIdxStr] = inp.dataset.moveInput.split('-');
+        const idx = Number(idxStr);
+        const mIdx = Number(mIdxStr);
+        let isImeComposing = false;
+
+        const saveMoveOnly = () => {
           if (!state.party[idx]) return;
           state.party[idx].training = normalizeTraining(state.party[idx].training);
           state.party[idx].training.moves[mIdx] = inp.value.trim();
           saveCurrentState();
-          renderTrainTab();
+        };
+
+        inp.addEventListener('compositionstart', () => {
+          isImeComposing = true;
         });
+        inp.addEventListener('compositionend', () => {
+          isImeComposing = false;
+          saveMoveOnly();
+        });
+        inp.addEventListener('input', () => {
+          if (isImeComposing) return;
+          saveMoveOnly();
+        });
+        inp.addEventListener('change', () => {
+          if (isImeComposing) return;
+          saveMoveOnly();
+        });
+
+        // おすすめ技を先頭に、全技マスターから途中入力サジェストを表示
+        attachLiveSuggestDropdown(
+          inp,
+          () => {
+            const pName = state.party[idx]?.pokemon?.name || '';
+            return getMoveSuggestionsForPokemon(pName).all;
+          },
+          (chosenVal) => {
+            if (!state.party[idx]) return;
+            state.party[idx].training = normalizeTraining(state.party[idx].training);
+            state.party[idx].training.moves[mIdx] = chosenVal;
+            saveCurrentState();
+            renderTrainTab();
+          }
+        );
       });
 
       rootEl.querySelectorAll('[data-move-clear]').forEach(btn => {
