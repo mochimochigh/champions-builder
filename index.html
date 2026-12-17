@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>チャンピオンズ 構築＆育成 Beta 2.5</title>
+  <title>チャンピオンズ 構築＆育成 Beta 3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -96,7 +96,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-sm sm:text-base font-black tracking-tight text-white">チャンピオンズ 構築＆育成</h1>
-            <span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">Beta 2.5</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">Beta 3</span>
           </div>
           <p class="hidden sm:block text-[10px] text-slate-400">シーズンM-9準拠（全373体種族値・実数値計算 / 上位10%強調 / 種族値ランキング対応）</p>
         </div>
@@ -214,8 +214,17 @@
         <button type="button" data-close-modal="modal-saved" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
       </div>
       <div id="saved-list-body" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
-      <div class="flex justify-end pt-2 border-t border-slate-700">
-        <button type="button" data-close-modal="modal-saved" class="px-4 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">閉じる</button>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-700">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-export-saved-json" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1 shadow transition">
+            <span>📤</span><span>全件書き出し (JSON)</span>
+          </button>
+          <label class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold flex items-center gap-1 shadow cursor-pointer transition">
+            <span>📥</span><span>全件読込 (JSON)</span>
+            <input id="input-import-saved-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+        <button type="button" data-close-modal="modal-saved" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">閉じる</button>
       </div>
     </div>
   </div>
@@ -4323,7 +4332,7 @@
       // ヘッダー
       ctx.fillStyle = '#38bdf8';
       ctx.font = 'bold 20px "Noto Sans JP", sans-serif';
-      ctx.fillText('チャンピオンズ 構築＆育成 Beta 2.5', 44, 52);
+      ctx.fillText('チャンピオンズ 構築＆育成 Beta 3', 44, 52);
 
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 34px "Noto Sans JP", sans-serif';
@@ -4488,6 +4497,78 @@
       document.getElementById('btn-open-saved').addEventListener('click', () => {
         renderSavedModalList();
         document.getElementById('modal-saved').classList.remove('hidden');
+      });
+
+      // 保存一覧: 全件書き出し (JSON)
+      document.getElementById('btn-export-saved-json')?.addEventListener('click', () => {
+        if (savedParties.length === 0) {
+          showToast('⚠️ 書き出す保存済み構築がありません', 'warn');
+          return;
+        }
+        try {
+          const payload = {
+            app: 'champions_party_builder',
+            version: 'Beta 3',
+            exportedAt: new Date().toISOString(),
+            savedParties
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+          link.download = `champions_saved_parties_${dateStr}.json`;
+          link.href = url;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(`📤 ${savedParties.length}件の構築をJSONで書き出しました！`);
+        } catch (e) {
+          showToast('書き出しに失敗しました', 'error');
+        }
+      });
+
+      // 保存一覧: 全件読込 (JSON) ※同名構築は上書き・新規は先頭に追加（既存データは消さずにマージ）
+      document.getElementById('input-import-saved-json')?.addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(String(ev.target?.result || ''));
+            const incoming = Array.isArray(parsed)
+              ? parsed
+              : (parsed && Array.isArray(parsed.savedParties) ? parsed.savedParties : null);
+
+            if (!incoming || incoming.length === 0) {
+              showToast('有効な構築データが見つかりませんでした', 'error');
+              return;
+            }
+
+            let addedCount = 0;
+            let updatedCount = 0;
+            incoming.forEach(sp => {
+              if (!sp || !sp.name || !Array.isArray(sp.party)) return;
+              const existingIdx = savedParties.findIndex(x => x.name === sp.name);
+              if (existingIdx >= 0) {
+                savedParties[existingIdx] = sp;
+                updatedCount++;
+              } else {
+                savedParties.push(sp);
+                addedCount++;
+              }
+            });
+
+            localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(savedParties));
+            updateHeaderBadges();
+            renderSavedModalList();
+            if (state.activeTab === 'build') renderBuildTab();
+            showToast(`📥 読込完了！（新規 ${addedCount}件 / 更新 ${updatedCount}件）`);
+          } catch (err) {
+            showToast('JSONファイルの読み込みに失敗しました', 'error');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
       });
 
       // 出力 & 共有/画像モーダル
